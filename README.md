@@ -1,6 +1,7 @@
-# スペック駆動開発テンプレート
+# iOS 開発用 スペック駆動開発テンプレート
 
-Claude Code と連携した**スペック駆動開発**のスターターテンプレートです。ドキュメントを整備しながら機能を実装していく開発フローが組み込まれています。
+Claude Code と連携した **iOS アプリ開発のためのスペック駆動開発スターターテンプレート**です。
+ドキュメントを整備しながら機能を実装していく開発フローが組み込まれています。
 
 ---
 
@@ -25,13 +26,19 @@ docs/                        ← プロジェクト全体の「北極星」（�
     requirements.md          ← 今回の作業の要求内容
     design.md                ← 実装アプローチ
     tasklist.md              ← 具体的なタスクリスト（進捗管理）
+
+src/                         ← Xcode プロジェクト一式を配置
+  MyApp.xcodeproj/
+  MyApp/                     ← App ターゲット (Swift / SwiftUI)
+  MyAppTests/                ← ユニットテスト (XCTest)
+  MyAppUITests/              ← UI テスト (XCTest UI Testing)
 ```
 
 ### 基本的な開発フロー
 
 ```
 1. ドキュメント作成  →  2. 作業計画  →  3. 実装  →  4. 検証  →  5. ドキュメント更新
-     (docs/)              (.steering/)    (src/)
+     (docs/)              (.steering/)    (src/)         (Xcode/CI)
 ```
 
 ---
@@ -40,14 +47,17 @@ docs/                        ← プロジェクト全体の「北極星」（�
 
 | 項目 | 内容 |
 |------|------|
-| 開発環境 | Dev Container |
-| Node.js | v24.11.0 |
-| 言語 | TypeScript 5.x |
-| パッケージマネージャー | npm |
-| テスト | Vitest |
-| リント | ESLint 9 + typescript-eslint |
-| フォーマッター | Prettier |
-| Git フック | Husky + lint-staged |
+| 開発環境 | macOS + Xcode 15+ |
+| 言語 | Swift 5.x |
+| UI | SwiftUI（必要に応じて UIKit 併用） |
+| 最低サポートOS | iOS 16+ ※プロジェクトで決定 |
+| パッケージ管理 | Swift Package Manager (SPM) |
+| テスト | XCTest（XCTest UI Testing も含む） |
+| リント | SwiftLint |
+| フォーマッタ | swift-format（または SwiftFormat） |
+| 設計パターン | MVVM（デフォルト）／状況に応じて Clean Architecture / TCA |
+
+> iOS のビルド・テストは **macOS + Xcode が必須**です。Linux / WSL 環境ではビルドできません。
 
 ---
 
@@ -58,42 +68,45 @@ docs/                        ← プロジェクト全体の「北極星」（�
 **1-1. テンプレートをクローン**
 
 ```bash
-git clone <このリポジトリの URL> my-project
-cd my-project
+git clone <このリポジトリの URL> my-ios-app
+cd my-ios-app
 ```
 
 **1-2. GitHub に新しいリポジトリを作成して push**
 
 ```bash
-# 既存の origin を削除
 git remote remove origin
-```
-
-ブラウザで GitHub を開き、新しいリポジトリを作成します（README の自動生成はオフにしてください）。
-
-```bash
-# GitHub CLI で認証（未認証の場合）
-gh auth login
-
-# 作成したリポジトリを origin として登録して push
-git remote add origin https://github.com/<your-username>/my-project.git
+gh auth login   # 未認証の場合
+gh repo create <your-username>/my-ios-app --private --source=. --remote=origin
 git branch -M main
 git push -u origin main
 ```
 
-### 2. Dev Container で開く
+### 2. Xcode で `src/` 配下にプロジェクトを作成
 
-Visual Studio Code で「Reopen in Container」を選択すると、以下が自動構築されます。
+1. Xcode を起動 → **Create New Project**
+2. テンプレートで **iOS → App** を選択
+3. 設定:
+   - **Interface**: SwiftUI
+   - **Language**: Swift
+   - **Include Tests**: ON
+4. 保存先として **このリポジトリの `src/`** を選択
+5. プロジェクトが `src/<アプリ名>.xcodeproj` として配置されることを確認
 
-- Node.js 環境の構築
-- `npm install` の実行
-- Claude Code 最新版のインストール
-
-> Dev Container を利用する際は、事前に Docker のインストールが必要です。
-
-### 3. Claude Code を起動
+### 3. 推奨ツールのインストール（macOS）
 
 ```bash
+# SwiftLint
+brew install swiftlint
+
+# swift-format
+brew install swift-format
+```
+
+### 4. Claude Code を起動
+
+```bash
+cd my-ios-app
 claude
 ```
 
@@ -114,10 +127,10 @@ claude
 **作成されるドキュメント:**
 
 1. `docs/product-requirements.md` — プロダクト要求定義書
-2. `docs/functional-design.md` — 機能設計書
-3. `docs/architecture.md` — 技術仕様書
-4. `docs/repository-structure.md` — リポジトリ構造定義書
-5. `docs/development-guidelines.md` — 開発ガイドライン
+2. `docs/functional-design.md` — 機能設計書（画面遷移・データモデル・ViewModel 設計など）
+3. `docs/architecture.md` — 技術仕様書（Swift / SwiftUI / 採用ライブラリ / アーキテクチャパターン）
+4. `docs/repository-structure.md` — リポジトリ構造定義書（Xcode プロジェクト前提のディレクトリ構成）
+5. `docs/development-guidelines.md` — 開発ガイドライン（Swift コーディング規約 / Git 運用 / テスト方針）
 6. `docs/glossary.md` — ユビキタス言語定義
 
 ### 機能追加: `/add-feature [機能名]`
@@ -126,17 +139,17 @@ claude
 
 ```
 > /add-feature ユーザー認証
-> /add-feature 商品一覧ページ
+> /add-feature 商品一覧画面
 ```
 
 **自動実行される流れ:**
 
 1. `.steering/YYYYMMDD-[機能名]/` を作成
-2. 永続ドキュメントと既存コードを調査
+2. 永続ドキュメントと既存コード（`src/` 配下）を調査
 3. `requirements.md`, `design.md`, `tasklist.md` を生成
 4. `tasklist.md` の全タスクを順番に実装
 5. `implementation-validator` サブエージェントで品質検証
-6. `npm test`, `npm run lint`, `npm run typecheck` を実行
+6. `xcodebuild test` / `swiftlint` / `swift-format lint` を実行
 7. 振り返りを `tasklist.md` に記録
 
 ### 日常的な使い方
@@ -151,16 +164,29 @@ claude
 
 ---
 
-## npm scripts
+## ビルド・テスト・品質チェックの基本コマンド
+
+> プロジェクト名・スキーム名は実際の値に差し替えてください。
 
 ```bash
-npm run build       # TypeScript のビルド
-npm run dev         # ウォッチモードでビルド
-npm test            # テスト実行
-npm run test:watch  # ウォッチモードでテスト
-npm run lint        # ESLint によるリント
-npm run format      # Prettier によるフォーマット
-npm run typecheck   # 型チェック（ビルドなし）
+SCHEME="MyApp"
+PROJECT="src/MyApp.xcodeproj"
+DESTINATION="platform=iOS Simulator,name=iPhone 15"
+
+# ビルド
+xcodebuild -project "$PROJECT" -scheme "$SCHEME" -destination "$DESTINATION" build
+
+# テスト
+xcodebuild test -project "$PROJECT" -scheme "$SCHEME" -destination "$DESTINATION"
+
+# リント
+swiftlint lint src/
+
+# フォーマットチェック
+swift-format lint -r src/
+
+# フォーマット適用
+swift-format format -i -r src/
 ```
 
 ---
@@ -185,12 +211,12 @@ Claude との会話で `/コマンド名` として呼び出せる定義済み�
 
 | スキル | 説明 |
 |--------|------|
-| `steering` | `.steering/` ファイルの作成・進捗管理・振り返り記録を担う中核スキル。計画モード / 実装モード / 振り返りモードの3モードを持つ |
+| `steering` | `.steering/` ファイルの作成・進捗管理・振り返り記録を担う中核スキル |
 | `prd-writing` | プロダクト要求定義書（PRD）の作成ガイドとテンプレート |
 | `functional-design` | 機能設計書の作成ガイドとテンプレート |
-| `architecture-design` | アーキテクチャ設計書の作成ガイドとテンプレート |
-| `repository-structure` | リポジトリ構造定義書の作成ガイドとテンプレート |
-| `development-guidelines` | 開発ガイドラインの作成ガイドとテンプレート |
+| `architecture-design` | アーキテクチャ設計書の作成ガイドとテンプレート（Swift / SwiftUI 想定） |
+| `repository-structure` | Xcode プロジェクトを前提としたリポジトリ構造定義書のガイド |
+| `development-guidelines` | Swift / iOS 向け開発ガイドラインのガイドとテンプレート |
 | `glossary-creation` | ユビキタス言語定義（用語集）の作成ガイドとテンプレート |
 
 ### サブエージェント（`.claude/agents/`）
@@ -200,7 +226,7 @@ Claude との会話で `/コマンド名` として呼び出せる定義済み�
 | エージェント | 説明 |
 |--------------|------|
 | `doc-reviewer` | ドキュメントの品質を「完全性・明確性・一貫性・実装可能性・測定可能性」の5観点で評価し、改善提案をレポート出力する |
-| `implementation-validator` | 実装コードをスペックとの整合性・コード品質・テストカバレッジ・セキュリティ・パフォーマンスの観点で検証し、結果をレポート出力する |
+| `implementation-validator` | 実装コード(Swift)をスペックとの整合性・コード品質・テストカバレッジ・セキュリティ・パフォーマンスの観点で検証し、結果をレポート出力する |
 
 ### その他の設定ファイル
 

@@ -1,592 +1,592 @@
-# 実装ガイド (Implementation Guide)
+# 実装ガイド (Implementation Guide / Swift / iOS)
 
-## TypeScript/JavaScript 規約
+## Swift コーディング規約
 
-### 型定義
+### 型の選択
 
-**組み込み型の使用**:
-```typescript
-// ✅ 良い例: 組み込み型を使用
-function processItems(items: string[]): Record<string, number> {
-  return items.reduce((acc, item) => {
-    acc[item] = (acc[item] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
+**`struct` を基本に**:
+```swift
+// ✅ 良い例: 値型
+struct Task: Identifiable, Codable, Hashable {
+    let id: UUID
+    var title: String
 }
 
-// ❌ 悪い例: typingモジュールからインポート
-import { List, Dict } from 'typing';
-function processItems(items: List[str]): Dict[str, int] { }
+// 必要なときだけ class / actor を使う
+final class TaskListViewModel: ObservableObject { ... }   // 状態を共有する ViewModel
+actor TaskCache { ... }                                    // データ競合を防ぎたい
 ```
 
-**型注釈の原則**:
-```typescript
-// ✅ 良い例: 明示的な型注釈
-function calculateTotal(prices: number[]): number {
-  return prices.reduce((sum, price) => sum + price, 0);
+**`final` をデフォルトに**:
+```swift
+// ✅ 継承を意図しない class は final に
+final class TaskListViewModel: ObservableObject { ... }
+```
+
+### 型注釈
+
+```swift
+// ✅ 公開 API は型を明示
+func calculateTotal(prices: [Decimal]) -> Decimal {
+    prices.reduce(0, +)
 }
 
-// ❌ 悪い例: 型推論に頼りすぎる
-function calculateTotal(prices) {  // any型になる
-  return prices.reduce((sum, price) => sum + price, 0);
+// ✅ ローカル変数は推論を活かしてもよい
+let total = prices.reduce(0, +)
+
+// ❌ 公開関数で戻り値の型を省略しない
+public func makeService() {            // ❌ どの型が返るか曖昧
+    TaskService(repository: ...)
 }
 ```
 
-**インターフェース vs 型エイリアス**:
-```typescript
-// インターフェース: 拡張可能なオブジェクト型
-interface Task {
-  id: string;
-  title: string;
-  completed: boolean;
+### `protocol` と `struct` / `class` の使い分け
+
+```swift
+// プロトコル: 抽象化
+protocol TaskRepositoryProtocol {
+    func findAll() async throws -> [Task]
 }
 
-// 拡張
-interface ExtendedTask extends Task {
-  priority: string;
+// ジェネリクスで具象に依存しないユースケース
+struct TaskService<Repo: TaskRepositoryProtocol> {
+    let repository: Repo
 }
 
-// 型エイリアス: ユニオン型、プリミティブ型など
-type TaskStatus = 'todo' | 'in_progress' | 'completed';
-type TaskId = string;
-type Nullable<T> = T | null;
+// 値型 + プロトコルでテスト容易性を確保
+struct TaskRepository: TaskRepositoryProtocol { ... }
 ```
 
 ### 命名規則
 
 **変数・関数**:
-```typescript
-// 変数: camelCase、名詞
-const userName = 'John';
-const taskList = [];
-const isCompleted = true;
+```swift
+// 変数: lowerCamelCase、名詞
+let userName = "John"
+var taskList: [Task] = []
+let isCompleted = true
 
-// 関数: camelCase、動詞で始める
-function fetchUserData() { }
-function validateEmail(email: string) { }
-function calculateTotalPrice(items: Item[]) { }
+// 関数: lowerCamelCase、動詞で始める
+func fetchUserData() async throws -> User { ... }
+func validateEmail(_ email: String) throws { ... }
 
-// Boolean: is, has, should, canで始める
-const isValid = true;
-const hasPermission = false;
-const shouldRetry = true;
-const canDelete = false;
+// Boolean: is / has / should / can で始める
+let isValid = true
+let hasPermission = false
+let shouldRetry = true
 ```
 
-**クラス・インターフェース**:
-```typescript
-// クラス: PascalCase、名詞
-class TaskManager { }
-class UserAuthenticationService { }
-
-// インターフェース: PascalCase
-interface TaskRepository { }
-interface UserProfile { }
-
-// 型エイリアス: PascalCase
-type TaskStatus = 'todo' | 'in_progress' | 'completed';
+**型**:
+```swift
+struct Task { ... }
+final class TaskService { ... }
+enum TaskStatus { case todo, inProgress, completed }
+protocol TaskRepository { ... }   // I 接頭辞や Protocol 接尾辞は必須ではない
 ```
 
 **定数**:
-```typescript
-// UPPER_SNAKE_CASE
-const MAX_RETRY_COUNT = 3;
-const API_BASE_URL = 'https://api.example.com';
-const DEFAULT_TIMEOUT = 5000;
+```swift
+// Swift では UPPER_SNAKE_CASE は使わない。lowerCamelCase で `let`
+private let maxRetryCount = 3
+private let apiBaseURL = URL(string: "https://api.example.com")!
 
-// 設定オブジェクトの場合
-const CONFIG = {
-  maxRetryCount: 3,
-  apiBaseUrl: 'https://api.example.com',
-  defaultTimeout: 5000,
-} as const;
+// 名前空間化したい場合は enum を使う
+enum AppConstants {
+    static let maxRetryCount = 3
+    static let apiBaseURL = URL(string: "https://api.example.com")!
+}
 ```
 
 **ファイル名**:
-```typescript
-// クラスファイル: PascalCase
-// TaskService.ts
-// UserRepository.ts
-
-// 関数・ユーティリティ: camelCase
-// formatDate.ts
-// validateEmail.ts
-
-// コンポーネント(React等): PascalCase
-// TaskList.tsx
-// UserProfile.tsx
-
-// 定数: kebab-case または UPPER_SNAKE_CASE
-// api-endpoints.ts
-// ERROR_MESSAGES.ts
+```
+// 主要型と同じ名前で保存
+TaskService.swift          // struct TaskService
+TaskListView.swift         // struct TaskListView: View
+TaskRepositoryImpl.swift   // struct TaskRepositoryImpl: TaskRepositoryProtocol
 ```
 
 ### 関数設計
 
-**単一責務の原則**:
-```typescript
-// ✅ 良い例: 単一の責務
-function calculateTotalPrice(items: CartItem[]): number {
-  return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+**単一責務**:
+```swift
+// ✅ 良い例
+func calculateTotal(items: [CartItem]) -> Decimal {
+    items.reduce(0) { $0 + $1.price * Decimal($1.quantity) }
 }
 
-function formatPrice(amount: number): string {
-  return `¥${amount.toLocaleString()}`;
+func formatPrice(_ amount: Decimal) -> String {
+    let formatter = NumberFormatter()
+    formatter.numberStyle = .currency
+    formatter.currencyCode = "JPY"
+    return formatter.string(from: amount as NSNumber) ?? "\(amount)"
 }
 
-// ❌ 悪い例: 複数の責務
-function calculateAndFormatPrice(items: CartItem[]): string {
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  return `¥${total.toLocaleString()}`;
-}
+// ❌ 悪い例: 複数責務
+func calculateAndFormatPrice(items: [CartItem]) -> String { ... }
 ```
 
 **関数の長さ**:
-- 目標: 20行以内
-- 推奨: 50行以内
-- 100行以上: リファクタリングを検討
+- 目標: 30 行以内
+- 推奨: 60 行以内
+- 100 行以上: リファクタリング検討
 
 **パラメータの数**:
-```typescript
-// ✅ 良い例: オブジェクトでまとめる
-interface CreateTaskOptions {
-  title: string;
-  description?: string;
-  priority?: 'high' | 'medium' | 'low';
-  dueDate?: Date;
+```swift
+// ✅ 良い例: オプションは引数ラベル + デフォルト値、または専用型でまとめる
+struct CreateTaskOptions {
+    var title: String
+    var description: String?
+    var priority: TaskPriority = .medium
+    var dueDate: Date?
 }
 
-function createTask(options: CreateTaskOptions): Task {
-  // 実装
-}
-
-// ❌ 悪い例: パラメータが多すぎる
-function createTask(
-  title: string,
-  description: string,
-  priority: string,
-  dueDate: Date,
-  tags: string[],
-  assignee: string
-): Task {
-  // 実装
-}
+func createTask(_ options: CreateTaskOptions) -> Task { ... }
 ```
 
 ### エラーハンドリング
 
-**カスタムエラークラス**:
-```typescript
-// エラークラスの定義
-class ValidationError extends Error {
-  constructor(
-    message: string,
-    public field: string,
-    public value: unknown
-  ) {
-    super(message);
-    this.name = 'ValidationError';
-  }
+**カスタムエラー**:
+```swift
+struct ValidationError: LocalizedError {
+    let field: String
+    let message: String
+
+    var errorDescription: String? { message }
 }
 
-class NotFoundError extends Error {
-  constructor(
-    public resource: string,
-    public id: string
-  ) {
-    super(`${resource} not found: ${id}`);
-    this.name = 'NotFoundError';
-  }
-}
+enum TaskError: LocalizedError {
+    case notFound(id: UUID)
+    case storage(underlying: Error)
 
-class DatabaseError extends Error {
-  constructor(message: string, public cause?: Error) {
-    super(message);
-    this.name = 'DatabaseError';
-    this.cause = cause;
-  }
+    var errorDescription: String? {
+        switch self {
+        case .notFound: "タスクが見つかりません"
+        case .storage: "データの保存に失敗しました"
+        }
+    }
 }
 ```
 
 **エラーハンドリングパターン**:
-```typescript
-// ✅ 良い例: 適切なエラーハンドリング
-async function getTask(id: string): Promise<Task> {
-  try {
-    const task = await repository.findById(id);
-
-    if (!task) {
-      throw new NotFoundError('Task', id);
+```swift
+// ✅ 良い例
+func getTask(id: UUID) async throws -> Task {
+    do {
+        guard let task = try await repository.findById(id) else {
+            throw TaskError.notFound(id: id)
+        }
+        return task
+    } catch let error as TaskError {
+        throw error
+    } catch {
+        throw TaskError.storage(underlying: error)
     }
-
-    return task;
-  } catch (error) {
-    if (error instanceof NotFoundError) {
-      // 予期されるエラー: 適切に処理
-      logger.warn(`タスクが見つかりません: ${id}`);
-      throw error;
-    }
-
-    // 予期しないエラー: ラップして上位に伝播
-    throw new DatabaseError('タスクの取得に失敗しました', error as Error);
-  }
 }
 
-// ❌ 悪い例: エラーを無視
-async function getTask(id: string): Promise<Task | null> {
-  try {
-    return await repository.findById(id);
-  } catch (error) {
-    return null; // エラー情報が失われる
-  }
+// ❌ 悪い例: try? でエラーを握り潰す
+func getTask(id: UUID) async -> Task? {
+    try? await repository.findById(id)
 }
 ```
 
 **エラーメッセージ**:
-```typescript
-// ✅ 良い例: 具体的で解決策を示す
-throw new ValidationError(
-  'タイトルは1-200文字で入力してください。現在の文字数: 250',
-  'title',
-  title
-);
+```swift
+// ✅ 具体的かつユーザー向けの文言
+throw ValidationError(field: "title", message: "タイトルは1-200文字で入力してください")
 
-// ❌ 悪い例: 曖昧で役に立たない
-throw new Error('Invalid input');
+// ❌ 役に立たない汎用メッセージ
+throw NSError(domain: "App", code: -1)
 ```
 
-### 非同期処理
+### 並行処理
 
-**async/await の使用**:
-```typescript
-// ✅ 良い例: async/await
-async function fetchUserTasks(userId: string): Promise<Task[]> {
-  try {
-    const user = await userRepository.findById(userId);
-    const tasks = await taskRepository.findByUserId(user.id);
-    return tasks;
-  } catch (error) {
-    logger.error('タスクの取得に失敗', error);
-    throw error;
-  }
+**async/await の活用**:
+```swift
+// ✅ 良い例
+func fetchUserTasks(userId: UUID) async throws -> [Task] {
+    let user = try await userRepository.findById(userId)
+    return try await taskRepository.findByUser(user.id)
 }
 
-// ❌ 悪い例: Promiseチェーン
-function fetchUserTasks(userId: string): Promise<Task[]> {
-  return userRepository.findById(userId)
-    .then(user => taskRepository.findByUserId(user.id))
-    .then(tasks => tasks)
-    .catch(error => {
-      logger.error('タスクの取得に失敗', error);
-      throw error;
-    });
+// ❌ 悪い例: 完了ハンドラ地獄
+func fetchUserTasks(userId: UUID, completion: @escaping (Result<[Task], Error>) -> Void) {
+    userRepository.findById(userId) { result in
+        switch result {
+        case .success(let user):
+            taskRepository.findByUser(user.id) { ... }
+        case .failure(let e): completion(.failure(e))
+        }
+    }
 }
 ```
 
-**並列処理**:
-```typescript
-// ✅ 良い例: Promise.allで並列実行
-async function fetchMultipleUsers(ids: string[]): Promise<User[]> {
-  const promises = ids.map(id => userRepository.findById(id));
-  return Promise.all(promises);
+**並列実行**:
+```swift
+// ✅ async let で並列
+func loadHome() async throws -> Home {
+    async let banners = bannerService.fetch()
+    async let tasks = taskService.fetchAll()
+    return try await Home(banners: banners, tasks: tasks)
 }
 
-// ❌ 悪い例: 逐次実行
-async function fetchMultipleUsers(ids: string[]): Promise<User[]> {
-  const users: User[] = [];
-  for (const id of ids) {
-    const user = await userRepository.findById(id); // 遅い
-    users.push(user);
-  }
-  return users;
+// ✅ TaskGroup で動的並列
+func fetchAll(ids: [UUID]) async throws -> [User] {
+    try await withThrowingTaskGroup(of: User.self) { group in
+        for id in ids { group.addTask { try await userRepository.findById(id) } }
+        var users: [User] = []
+        for try await user in group { users.append(user) }
+        return users
+    }
+}
+```
+
+**`@MainActor` の使い分け**:
+```swift
+// UI に触れるクラスは MainActor で固定する
+@MainActor
+final class TaskListViewModel: ObservableObject {
+    @Published private(set) var tasks: [Task] = []
+
+    func load() async {
+        // ロジック層は actor / non-isolated なまま並列でも OK
+        tasks = (try? await service.fetchAll()) ?? []
+    }
+}
+```
+
+**強参照循環(retain cycle)に注意**:
+```swift
+// ❌ Task が self を強参照し、ViewModel が解放されない
+class BadVM {
+    var task: Task<Void, Never>?
+    func start() {
+        task = Task {
+            for await _ in service.updates { self.update() }
+        }
+    }
+}
+
+// ✅ [weak self] を使う
+final class GoodVM {
+    private var task: Task<Void, Never>?
+    func start() {
+        task = Task { [weak self] in
+            for await update in service.updates {
+                guard let self else { return }
+                await self.apply(update)
+            }
+        }
+    }
+    deinit { task?.cancel() }
+}
+```
+
+## SwiftUI の書き方
+
+### View の単純さを保つ
+
+```swift
+// ✅ 良い例: View は表示に専念
+struct TaskRow: View {
+    let task: Task
+
+    var body: some View {
+        HStack {
+            statusIcon
+            VStack(alignment: .leading) {
+                Text(task.title)
+                if let due = task.dueDate {
+                    Text(due, style: .date).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var statusIcon: some View {
+        Image(systemName: task.status == .completed ? "checkmark.circle.fill" : "circle")
+            .foregroundStyle(task.priority.tintColor)
+    }
+}
+```
+
+### 状態の置き場所
+
+```swift
+// 親が状態を持ち、子は表示だけ
+struct ParentView: View {
+    @StateObject private var viewModel = ParentViewModel()
+
+    var body: some View {
+        ChildView(items: viewModel.items, onTap: viewModel.handleTap)
+    }
+}
+
+struct ChildView: View {
+    let items: [Item]
+    let onTap: (Item) -> Void
+
+    var body: some View {
+        List(items) { item in
+            Button(item.title) { onTap(item) }
+        }
+    }
+}
+```
+
+### Preview を必ず用意
+
+```swift
+struct TaskRow: View {
+    let task: Task
+    var body: some View { ... }
+}
+
+#Preview("通常") {
+    TaskRow(task: .stub)
+}
+
+#Preview("ダークモード") {
+    TaskRow(task: .stub).preferredColorScheme(.dark)
+}
+
+#Preview("Dynamic Type 最大") {
+    TaskRow(task: .stub).environment(\.sizeCategory, .accessibilityExtraExtraExtraLarge)
 }
 ```
 
 ## コメント規約
 
-### ドキュメントコメント
+### ドキュメンテーションコメント
 
-**TSDoc形式**:
-```typescript
-/**
- * タスクを作成する
- *
- * @param data - 作成するタスクのデータ
- * @returns 作成されたタスク
- * @throws {ValidationError} データが不正な場合
- * @throws {DatabaseError} データベースエラーの場合
- *
- * @example
- * ```typescript
- * const task = await createTask({
- *   title: '新しいタスク',
- *   priority: 'high'
- * });
- * ```
- */
-async function createTask(data: CreateTaskData): Promise<Task> {
-  // 実装
-}
+```swift
+/// タスクを作成する
+///
+/// - Parameter data: 作成するタスクのデータ
+/// - Returns: 作成されたタスク
+/// - Throws: `ValidationError` データが不正な場合 / `TaskError.storage` 永続化失敗
+///
+/// ```swift
+/// let task = try await service.create(.init(title: "新しいタスク", priority: .high))
+/// ```
+func create(_ data: CreateTaskData) async throws -> Task { ... }
 ```
 
 ### インラインコメント
 
-**良いコメント**:
-```typescript
+```swift
 // ✅ 理由を説明
-// キャッシュを無効化して最新データを取得
-cache.clear();
+// SwiftUI の更新サイクル外で値を確定させるため Transaction を抑制
+withTransaction(.init(animation: nil)) {
+    self.flag = true
+}
 
-// ✅ 複雑なロジックを説明
-// Kadaneのアルゴリズムで最大部分配列和を計算
-// 時間計算量: O(n)
-let maxSoFar = arr[0];
-let maxEndingHere = arr[0];
+// ✅ 複雑なロジックの意図を説明
+// Kadane のアルゴリズムで最大連続部分和を計算 (O(n))
+var maxSoFar = arr[0]
+var maxEndingHere = arr[0]
 
-// ✅ TODO・FIXMEを活用
-// TODO: キャッシュ機能を実装 (Issue #123)
-// FIXME: 大量データでパフォーマンス劣化 (Issue #456)
-// HACK: 一時的な回避策、後でリファクタリング必要
-```
-
-**悪いコメント**:
-```typescript
-// ❌ コードの内容を繰り返すだけ
-// iを1増やす
-i++;
-
-// ❌ 古い情報
-// このコードは2020年に追加された (不要な情報)
-
-// ❌ コメントアウトされたコード
-// const oldImplementation = () => { ... };  // 削除すべき
+// ✅ TODO / FIXME を活用
+// TODO: 同期キューを追加して書き込み競合を防ぐ (Issue #123)
+// FIXME: 大量データでパフォーマンスが悪化する (Issue #456)
 ```
 
 ## セキュリティ
 
 ### 入力検証
 
-```typescript
-// ✅ 良い例: 厳密な検証
-function validateEmail(email: string): void {
-  if (!email || typeof email !== 'string') {
-    throw new ValidationError('メールアドレスは必須です', 'email', email);
-  }
-
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
-    throw new ValidationError('メールアドレスの形式が不正です', 'email', email);
-  }
-
-  if (email.length > 254) {
-    throw new ValidationError('メールアドレスが長すぎます', 'email', email);
-  }
-}
-
-// ❌ 悪い例: 検証なし
-function validateEmail(email: string): void {
-  // 検証なし
+```swift
+// ✅ 良い例
+enum EmailValidator {
+    static func validate(_ email: String) throws {
+        guard !email.isEmpty else {
+            throw ValidationError(field: "email", message: "メールアドレスは必須です")
+        }
+        let pattern = #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#
+        guard email.range(of: pattern, options: .regularExpression) != nil else {
+            throw ValidationError(field: "email", message: "メールアドレスの形式が不正です")
+        }
+        guard email.count <= 254 else {
+            throw ValidationError(field: "email", message: "メールアドレスが長すぎます")
+        }
+    }
 }
 ```
 
 ### 機密情報の管理
 
-```typescript
-// ✅ 良い例: 環境変数から読み込み
-import { config } from './config';
+```swift
+// ✅ 良い例: Keychain に保存
+import Security
 
-const apiKey = process.env.API_KEY;
-if (!apiKey) {
-  throw new Error('API_KEY環境変数が設定されていません');
+struct KeychainStore {
+    func save(_ value: String, for account: String) throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrAccount as String: account,
+            kSecValueData as String: Data(value.utf8),
+        ]
+        SecItemDelete(query as CFDictionary)
+        let status = SecItemAdd(query as CFDictionary, nil)
+        guard status == errSecSuccess else {
+            throw KeychainError(status: status)
+        }
+    }
 }
 
 // ❌ 悪い例: ハードコード
-const apiKey = 'sk-1234567890abcdef'; // 絶対にしない！
+let apiKey = "sk-1234567890abcdef"   // 絶対禁止
 ```
 
 ## パフォーマンス
 
 ### データ構造の選択
 
-```typescript
-// ✅ 良い例: Mapで O(1) アクセス
-const userMap = new Map(users.map(u => [u.id, u]));
-const user = userMap.get(userId); // O(1)
+```swift
+// ✅ 良い例: ID でルックアップするなら Dictionary
+let taskById = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+let task = taskById[id]   // O(1)
 
-// ❌ 悪い例: 配列で O(n) 検索
-const user = users.find(u => u.id === userId); // O(n)
+// ❌ 悪い例: O(n) 検索
+let task = tasks.first(where: { $0.id == id })
 ```
 
-### ループの最適化
+### 不要な再描画を避ける
 
-```typescript
-// ✅ 良い例: 不要な計算をループの外に
-const length = items.length;
-for (let i = 0; i < length; i++) {
-  process(items[i]);
+```swift
+// ❌ 悪い例: 親の状態を全部渡し、index で参照
+struct BadRow: View {
+    @ObservedObject var vm: TaskListViewModel
+    let index: Int
+    var body: some View { Text(vm.tasks[index].title) }
 }
 
-// ❌ 悪い例: 毎回lengthを計算
-for (let i = 0; i < items.length; i++) {
-  process(items[i]);
-}
-
-// ✅ より良い: for...ofを使用
-for (const item of items) {
-  process(item);
+// ✅ 良い例: 必要な値だけを渡す
+struct GoodRow: View {
+    let task: Task
+    var body: some View { Text(task.title) }
 }
 ```
 
-### メモ化
+### メインスレッドを止めない
 
-```typescript
-// 計算結果のキャッシュ
-const cache = new Map<string, Result>();
+```swift
+// ✅ 良い例
+func processLargeData(_ items: [Item]) async -> [Result] {
+    await Task.detached(priority: .userInitiated) {
+        items.map(self.transform)   // CPU 負荷の高い処理
+    }.value
+}
 
-function expensiveCalculation(input: string): Result {
-  if (cache.has(input)) {
-    return cache.get(input)!;
-  }
-
-  const result = /* 重い計算 */;
-  cache.set(input, result);
-  return result;
+// ❌ 悪い例: メインスレッドで重い処理
+@MainActor
+func processOnMain(_ items: [Item]) -> [Result] {
+    items.map(transform)   // 描画がカクつく
 }
 ```
 
 ## テストコード
 
-### テストの構造 (Given-When-Then)
+### Given-When-Then パターン
 
-```typescript
-describe('TaskService', () => {
-  describe('create', () => {
-    it('正常なデータでタスクを作成できる', async () => {
-      // Given: 準備
-      const service = new TaskService(mockRepository);
-      const taskData = {
-        title: 'テストタスク',
-        description: 'テスト用の説明',
-      };
+```swift
+final class TaskServiceTests: XCTestCase {
+    func test_create_validData_returnsTask() async throws {
+        // Given
+        let repository = TaskRepositoryMock()
+        let service = TaskService(repository: repository)
+        let data = CreateTaskData(title: "テストタスク", description: "テスト")
 
-      // When: 実行
-      const result = await service.create(taskData);
+        // When
+        let result = try await service.create(data)
 
-      // Then: 検証
-      expect(result).toBeDefined();
-      expect(result.id).toBeDefined();
-      expect(result.title).toBe('テストタスク');
-      expect(result.description).toBe('テスト用の説明');
-      expect(result.createdAt).toBeInstanceOf(Date);
-    });
+        // Then
+        XCTAssertEqual(result.title, "テストタスク")
+        XCTAssertEqual(result.description, "テスト")
+        XCTAssertEqual(repository.savedTasks.count, 1)
+    }
 
-    it('タイトルが空の場合ValidationErrorをスローする', async () => {
-      // Given: 準備
-      const service = new TaskService(mockRepository);
-      const invalidData = { title: '' };
+    func test_create_emptyTitle_throwsValidation() async {
+        // Given
+        let service = TaskService(repository: TaskRepositoryMock())
+        let invalidData = CreateTaskData(title: "")
 
-      // When/Then: 実行と検証
-      await expect(
-        service.create(invalidData)
-      ).rejects.toThrow(ValidationError);
-    });
-  });
-});
+        // When / Then
+        await XCTAssertThrowsErrorAsync(try await service.create(invalidData)) { error in
+            XCTAssertTrue(error is ValidationError)
+        }
+    }
+}
 ```
+
+> `XCTAssertThrowsErrorAsync` のような async 用ヘルパーが必要なら、テストターゲット側に拡張を用意します。
 
 ### モックの作成
 
-```typescript
-// ✅ 良い例: インターフェースに基づくモック
-const mockRepository: TaskRepository = {
-  save: jest.fn(),
-  findById: jest.fn(),
-  findAll: jest.fn(),
-  delete: jest.fn(),
-};
+```swift
+// プロトコルに対するモック
+final class TaskRepositoryMock: TaskRepositoryProtocol {
+    var stubFindAll: [Task] = []
+    var stubFindById: Task?
+    private(set) var savedTasks: [Task] = []
+    private(set) var deletedIds: [UUID] = []
 
-// テストごとに動作を設定
-beforeEach(() => {
-  mockRepository.findById = jest.fn((id) => {
-    if (id === 'existing-id') {
-      return Promise.resolve(mockTask);
+    func findAll() async throws -> [Task] { stubFindAll }
+    func findById(_ id: UUID) async throws -> Task? { stubFindById }
+    func save(_ task: Task) async throws -> Task {
+        savedTasks.append(task)
+        return task
     }
-    return Promise.resolve(null);
-  });
-});
+    func delete(id: UUID) async throws { deletedIds.append(id) }
+}
 ```
 
 ## リファクタリング
 
 ### マジックナンバーの排除
 
-```typescript
-// ✅ 良い例: 定数を定義
-const MAX_RETRY_COUNT = 3;
-const RETRY_DELAY_MS = 1000;
-
-for (let i = 0; i < MAX_RETRY_COUNT; i++) {
-  try {
-    return await fetchData();
-  } catch (error) {
-    if (i < MAX_RETRY_COUNT - 1) {
-      await sleep(RETRY_DELAY_MS);
-    }
-  }
+```swift
+// ✅ 良い例
+private enum RetryConfig {
+    static let maxAttempts = 3
+    static let delay: Duration = .seconds(1)
 }
 
-// ❌ 悪い例: マジックナンバー
-for (let i = 0; i < 3; i++) {
-  try {
-    return await fetchData();
-  } catch (error) {
-    if (i < 2) {
-      await sleep(1000);
+for attempt in 0..<RetryConfig.maxAttempts {
+    do { return try await fetchData() } catch {
+        if attempt < RetryConfig.maxAttempts - 1 {
+            try? await Task.sleep(for: RetryConfig.delay)
+        }
     }
-  }
 }
 ```
 
 ### 関数の抽出
 
-```typescript
-// ✅ 良い例: 関数を抽出
-function processOrder(order: Order): void {
-  validateOrder(order);
-  calculateTotal(order);
-  applyDiscounts(order);
-  saveOrder(order);
+```swift
+// ✅ 良い例
+func processOrder(_ order: Order) async throws -> Order {
+    try validate(order)
+    var processed = order
+    processed.total = calculateTotal(items: order.items)
+    processed = applyDiscount(processed)
+    return try await repository.save(processed)
 }
 
-function validateOrder(order: Order): void {
-  if (!order.items || order.items.length === 0) {
-    throw new ValidationError('商品が選択されていません', 'items', order.items);
-  }
+private func validate(_ order: Order) throws {
+    guard !order.items.isEmpty else {
+        throw ValidationError(field: "items", message: "商品が選択されていません")
+    }
 }
 
-function calculateTotal(order: Order): void {
-  order.total = order.items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
+private func calculateTotal(items: [OrderItem]) -> Decimal {
+    items.reduce(0) { $0 + $1.price * Decimal($1.quantity) }
 }
 
-// ❌ 悪い例: 長い関数
-function processOrder(order: Order): void {
-  if (!order.items || order.items.length === 0) {
-    throw new ValidationError('商品が選択されていません', 'items', order.items);
-  }
-
-  order.total = order.items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
-
-  if (order.coupon) {
-    order.total -= order.total * order.coupon.discountRate;
-  }
-
-  repository.save(order);
+private func applyDiscount(_ order: Order) -> Order {
+    guard let coupon = order.coupon else { return order }
+    var copy = order
+    copy.total = order.total * (1 - coupon.discountRate)
+    return copy
 }
 ```
 
@@ -595,33 +595,37 @@ function processOrder(order: Order): void {
 実装完了前に確認:
 
 ### コード品質
-- [ ] 命名が明確で一貫している
+- [ ] 命名が Swift API Design Guidelines に沿っている
 - [ ] 関数が単一の責務を持っている
 - [ ] マジックナンバーがない
-- [ ] 型注釈が適切に記載されている
-- [ ] エラーハンドリングが実装されている
+- [ ] 型注釈・アクセス制御が適切
+- [ ] エラーハンドリングが実装されている(`throws` / `LocalizedError`)
+- [ ] 強制アンラップ(`!`)を不必要に使っていない
+
+### 並行処理
+- [ ] UI 更新が `@MainActor` で行われている
+- [ ] 重い処理がメインスレッドを止めていない
+- [ ] `Task` の `[weak self]` キャプチャ
+- [ ] 適切に `cancel()` されている
 
 ### セキュリティ
 - [ ] 入力検証が実装されている
-- [ ] 機密情報がハードコードされていない
-- [ ] SQLインジェクション対策がされている
+- [ ] 機密情報がハードコードされていない / Keychain に保存されている
+- [ ] ATS を不必要に緩和していない
 
-### パフォーマンス
-- [ ] 適切なデータ構造を使用している
-- [ ] 不要な計算を避けている
-- [ ] ループが最適化されている
+### SwiftUI
+- [ ] 不必要な再描画を避ける構造になっている
+- [ ] Preview が用意されている
+- [ ] アクセシビリティ(VoiceOver / Dynamic Type)が考慮されている
+- [ ] ダークモードに対応している
 
 ### テスト
-- [ ] ユニットテストが書かれている
-- [ ] テストがパスする
-- [ ] エッジケースがカバーされている
-
-### ドキュメント
-- [ ] 関数・クラスにTSDocコメントがある
-- [ ] 複雑なロジックにコメントがある
-- [ ] TODOやFIXMEが記載されている(該当する場合)
+- [ ] ロジック層のユニットテストが書かれている
+- [ ] 主要なエラーパスがテストされている
+- [ ] テスト名が `test_対象_条件_期待結果` 形式
 
 ### ツール
-- [ ] Lintエラーがない
-- [ ] 型チェックがパスする
-- [ ] フォーマットが統一されている
+- [ ] `xcodebuild build` が通る
+- [ ] `xcodebuild test` が通る
+- [ ] `swiftlint` がエラーなし
+- [ ] `swift-format lint` がエラーなし

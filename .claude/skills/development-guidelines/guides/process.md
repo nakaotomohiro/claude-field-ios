@@ -1,4 +1,4 @@
-# プロセスガイド (Process Guide)
+# プロセスガイド (Process Guide / iOS / Swift)
 
 ## 基本原則
 
@@ -12,14 +12,14 @@
 ```
 
 **良い例**:
-```typescript
+```swift
 // ✅ 良い例: 役割が明確
-const userAuthentication = new UserAuthenticationService();
-const taskRepository = new TaskRepository();
+let userAuthenticationService = UserAuthenticationService()
+let taskRepository = TaskRepository()
 
 // ❌ 悪い例: 曖昧
-const auth = new Service();
-const repo = new Repository();
+let auth = Service()
+let repo = Repository()
 ```
 
 ### 2. 理由を説明する
@@ -28,11 +28,11 @@ const repo = new Repository();
 
 **例**:
 ```
-## エラーを無視しない
+## エラーを `try?` で握り潰さない
 
-理由: エラーを無視すると、問題の原因究明が困難になります。
-予期されるエラーは適切に処理し、予期しないエラーは上位に伝播させて
-ログに記録できるようにします。
+理由: try? でエラーを無視すると、失敗時の原因究明が困難になります。
+予期されるエラーは適切な `LocalizedError` 型で表現し、UI に意味のあるメッセージを
+出すか、上位に再 throw して呼び出し元が判断できるようにします。
 ```
 
 ### 3. 測定可能な基準を設定
@@ -47,42 +47,31 @@ const repo = new Repository();
 **良い例**:
 ```
 コードカバレッジ目標:
-- ユニットテスト: 80%以上
-- 統合テスト: 60%以上
-- E2Eテスト: 主要フロー100%
+- ロジック層 (ViewModel / Service / Repository): 80% 以上
+- ドメインモデル: 90% 以上
+- UI 層: 主要シナリオを XCUITest で 1 本以上
 ```
 
-## Git運用ルール
+## Git 運用ルール
 
-### ブランチ戦略（Git Flow採用）
+### ブランチ戦略 (Git Flow ベース)
 
-**Git Flowとは**:
-Vincent Driessenが提唱した、機能開発・リリース・ホットフィックスを体系的に管理するブランチモデル。明確な役割分担により、チーム開発での並行作業と安定したリリースを実現します。
-
-**ブランチ構成**:
 ```
-main (本番環境)
-└── develop (開発・統合環境)
-    ├── feature/* (新機能開発)
+main (本番 / TestFlight)
+└── develop (開発統合)
+    ├── feature/* (新機能)
     ├── fix/* (バグ修正)
-    └── release/* (リリース準備)※必要に応じて
+    └── release/* (リリース準備、必要に応じて)
 ```
 
 **運用ルール**:
-- **main**: 本番リリース済みの安定版コードのみを保持。タグでバージョン管理
-- **develop**: 次期リリースに向けた最新の開発コードを統合。CIでの自動テスト実施
-- **feature/\*、fix/\***: developから分岐し、作業完了後にPRでdevelopへマージ
-- **直接コミット禁止**: すべてのブランチでPRレビューを必須とし、コード品質を担保
-- **マージ方針**: feature→develop は squash merge、develop→main は merge commit を推奨
+- **main**: TestFlight / App Store にリリース可能な状態
+- **develop**: 次期リリースに向けた最新の開発コードを統合
+- **feature/\*、fix/\***: develop から分岐し、PR で develop へマージ
+- **直接コミット禁止**: すべてのブランチで PR レビューを必須
+- **マージ方針**: feature → develop は squash、develop → main は merge commit
 
-**Git Flowのメリット**:
-- ブランチの役割が明確で、複数人での並行開発がしやすい
-- 本番環境(main)が常にクリーンな状態に保たれる
-- 緊急対応時はhotfixブランチで迅速に対応可能（必要に応じて導入）
-
-### コミットメッセージの規約
-
-**Conventional Commitsを推奨**:
+### コミットメッセージの規約 (Conventional Commits)
 
 ```
 <type>(<scope>): <subject>
@@ -92,45 +81,36 @@ main (本番環境)
 <footer>
 ```
 
-**Type一覧**:
+**Type**:
 ```
-feat: 新機能 (minor version up)
-fix: バグ修正 (patch version up)
-docs: ドキュメント
-style: フォーマット (コードの動作に影響なし)
+feat:     新機能 (minor)
+fix:      バグ修正 (patch)
+docs:     ドキュメント
+style:    フォーマット
 refactor: リファクタリング
-perf: パフォーマンス改善
-test: テスト追加・修正
-build: ビルドシステム
-ci: CI/CD設定
-chore: その他 (依存関係更新など)
-
-BREAKING CHANGE: 破壊的変更 (major version up)
+perf:     パフォーマンス改善
+test:     テスト追加・修正
+build:    ビルドシステム / Xcode プロジェクト変更
+ci:       CI/CD 設定
+chore:    依存更新など
+BREAKING CHANGE: 破壊的変更 (major)
 ```
 
-**良いコミットメッセージの例**:
-
+**良い例**:
 ```
 feat(task): 優先度設定機能を追加
 
-ユーザーがタスクに優先度(高/中/低)を設定できるようになりました。
+ユーザーがタスクに優先度を設定できるようにしました。
 
 実装内容:
-- Taskモデルにpriorityフィールド追加
-- CLI に --priority オプション追加
-- 優先度によるソート機能実装
-
-破壊的変更:
-- Task型の構造が変更されました
-- 既存のタスクデータはマイグレーションが必要です
+- Task に priority プロパティを追加
+- TaskRow に優先度バッジを表示
+- 優先度フィルタを実装
 
 Closes #123
-BREAKING CHANGE: Task型にpriority必須フィールド追加
 ```
 
 ### プルリクエストのテンプレート
-
-**効果的なPRテンプレート**:
 
 ```markdown
 ## 変更の種類
@@ -138,7 +118,7 @@ BREAKING CHANGE: Task型にpriority必須フィールド追加
 - [ ] バグ修正 (fix)
 - [ ] リファクタリング (refactor)
 - [ ] ドキュメント (docs)
-- [ ] その他 (chore)
+- [ ] その他 (chore / build / ci)
 
 ## 変更内容
 ### 何を変更したか
@@ -151,21 +131,18 @@ BREAKING CHANGE: Task型にpriority必須フィールド追加
 - [変更点1]
 - [変更点2]
 
-## テスト
-### 実施したテスト
-- [ ] ユニットテスト追加
-- [ ] 統合テスト追加
-- [ ] 手動テスト実施
+## 動作確認
+- [ ] iPhone 15 / iOS 17 シミュレータ
+- [ ] iPhone SE (3rd) / iOS 16 シミュレータ
+- [ ] 実機(該当する場合): [機種・iOS バージョン]
+- [ ] ダークモード
+- [ ] VoiceOver / Dynamic Type 最大(該当する場合)
 
-### テスト結果
-[テスト結果の説明]
+## スクリーンショット / 画面録画
+[該当する場合]
 
-## 関連Issue
+## 関連 Issue
 Closes #[番号]
-Refs #[番号]
-
-## レビューポイント
-[レビュアーに特に見てほしい点]
 ```
 
 ## テスト戦略
@@ -174,81 +151,50 @@ Refs #[番号]
 
 ```
        /\
-      /E2E\       少 (遅い、高コスト)
-     /------\
-    / 統合   \     中
-   /----------\
-  / ユニット   \   多 (速い、低コスト)
- /--------------\
+      /UI\         少 (遅い、高コスト)
+     /----\
+    /統合 \         中
+   /--------\
+  /ユニット   \   多 (速い、低コスト)
+ /------------\
 ```
 
 **目標比率**:
-- ユニットテスト: 70%
+- ユニットテスト (XCTest): 70%
 - 統合テスト: 20%
-- E2Eテスト: 10%
+- UI テスト (XCUITest): 10%
 
 ### テストの書き方
 
 **Given-When-Then パターン**:
 
-```typescript
-describe('TaskService', () => {
-  describe('タスク作成', () => {
-    it('正常なデータの場合、タスクを作成できる', async () => {
-      // Given: 準備
-      const service = new TaskService(mockRepository);
-      const validData = { title: 'テスト' };
+```swift
+final class TaskServiceTests: XCTestCase {
+    func test_create_validData_returnsTask() async throws {
+        // Given
+        let repo = TaskRepositoryMock()
+        let service = TaskService(repository: repo)
 
-      // When: 実行
-      const result = await service.create(validData);
+        // When
+        let task = try await service.create(.init(title: "テスト"))
 
-      // Then: 検証
-      expect(result.id).toBeDefined();
-      expect(result.title).toBe('テスト');
-    });
-
-    it('タイトルが空の場合、ValidationErrorをスローする', async () => {
-      // Given: 準備
-      const service = new TaskService(mockRepository);
-      const invalidData = { title: '' };
-
-      // When/Then: 実行と検証
-      await expect(
-        service.create(invalidData)
-      ).rejects.toThrow(ValidationError);
-    });
-  });
-});
+        // Then
+        XCTAssertEqual(task.title, "テスト")
+    }
+}
 ```
 
 ### カバレッジ目標
 
-**測定可能な目標**:
+**測定方法**: Xcode Scheme の Test → Options → "Gather coverage for: All Targets" を有効化
 
-```json
-// jest.config.js
-{
-  "coverageThreshold": {
-    "global": {
-      "branches": 80,
-      "functions": 80,
-      "lines": 80,
-      "statements": 80
-    },
-    "./src/services/": {
-      "branches": 90,
-      "functions": 90,
-      "lines": 90,
-      "statements": 90
-    }
-  }
-}
+```
+- ロジック層 (ViewModel / Service / Repository): 80% 以上
+- ドメインモデル / バリデーション: 90% 以上
+- View 層: 主要シナリオを XCUITest で 1 本以上
 ```
 
-**理由**:
-- 重要なビジネスロジック(services/)は高いカバレッジを要求
-- UI層は低めでも許容
-- 100%を目指さない (コストと効果のバランス)
+> 100% を目指さない(コストと効果のバランス)。重要なビジネスロジックを優先します。
 
 ## コードレビュープロセス
 
@@ -263,159 +209,142 @@ describe('TaskService', () => {
 **レビュアー向け**:
 
 1. **建設的なフィードバック**
+
 ```markdown
 ## ❌ 悪い例
 このコードはダメです。
 
 ## ✅ 良い例
-この実装だと O(n²) の時間計算量になります。
-Map を使うと O(n) に改善できます:
+この処理だと O(n²) になっています。
+`Set` を使えば O(n) に改善できます:
 
-```typescript
-const taskMap = new Map(tasks.map(t => [t.id, t]));
-const result = ids.map(id => taskMap.get(id));
+```swift
+let knownIds = Set(currentTasks.map { $0.id })
+let newOnly = incoming.filter { !knownIds.contains($0.id) }
 ```
 ```
 
 2. **優先度の明示**
+
 ```markdown
-[必須] セキュリティ: パスワードがログに出力されています
-[推奨] パフォーマンス: ループ内でのDB呼び出しを避けましょう
-[提案] 可読性: この関数名をもっと明確にできませんか？
-[質問] この処理の意図を教えてください
+[必須] セキュリティ: アクセストークンが UserDefaults に保存されています。Keychain に変更してください
+[推奨] パフォーマンス: メインスレッドで JSON デコードしています。`Task.detached` で逃がしてはどうでしょうか
+[提案] 可読性: この関数名をもっと意図が伝わる名前にできませんか?
+[質問] この強制アンラップが安全な理由を教えてください
 ```
 
 3. **ポジティブなフィードバックも**
+
 ```markdown
-✨ この実装は分かりやすいですね！
-👍 エッジケースがしっかり考慮されています
-💡 このパターンは他でも使えそうです
+✨ ViewModel の境界が綺麗で、テストが書きやすそうです
+👍 アクセシビリティラベルがちゃんと付いています
+💡 この `@Observable` の使い方は他の Feature でも参考にしたいです
 ```
 
 **レビュイー向け**:
 
-1. **セルフレビューを実施**
-   - PR作成前に自分でコードを見直す
-   - 説明が必要な箇所にコメントを追加
-
-2. **小さなPRを心がける**
-   - 1PR = 1機能
-   - 変更ファイル数: 10ファイル以内を推奨
-   - 変更行数: 300行以内を推奨
-
-3. **説明を丁寧に**
-   - なぜこの実装にしたか
-   - 検討した代替案
-   - 特に見てほしいポイント
+1. **セルフレビュー**: PR 作成前に自分で Files changed を読み返す
+2. **小さな PR**: 1 PR = 1 機能 / 変更行数 300 行以内推奨
+3. **説明を丁寧に**: 採用した実装方針と検討した代替案を明記する
 
 ### レビュー時間の目安
 
-- 小規模PR (100行以下): 15分
-- 中規模PR (100-300行): 30分
-- 大規模PR (300行以上): 1時間以上
+- 小規模 PR (100 行以下): 15 分
+- 中規模 PR (100-300 行): 30 分
+- 大規模 PR (300 行以上): 1 時間以上 → **可能なら分割**
 
-**原則**: 大規模PRは避け、分割する
-
-## 自動化の推進（該当する場合）
+## 自動化の推進
 
 ### 品質チェックの自動化
 
 **自動化項目と採用ツール**:
 
-1. **Lintチェック**
-   - **ESLint 9.x** + **@typescript-eslint**
-     - TypeScript専用ルールセットでコーディング規約を統一
-     - 潜在的なバグや非推奨パターンを自動検出
-     - 設定ファイル: `eslint.config.js` (Flat Config形式)
-
-2. **コードフォーマット**
-   - **Prettier 3.x**
-     - コードスタイルを自動整形し、レビュー時の議論を削減
-     - ESLintと併用し、`eslint-config-prettier`で競合を回避
-     - 設定ファイル: `.prettierrc`
-
-3. **型チェック**
-   - **TypeScript Compiler (tsc) 5.x**
-     - `tsc --noEmit`で型エラーのみをチェック
-     - ビルドとは独立して型安全性を検証
-     - 設定ファイル: `tsconfig.json`
-
-4. **テスト実行**
-   - **Vitest 2.x**
-     - Viteベースで高速起動・実行
-     - TypeScript/ESMをネイティブサポートし、設定不要で動作
-     - カバレッジ測定（@vitest/coverage-v8）が標準搭載
-     - モダンな開発体験とHMR対応
-
-5. **ビルド確認**
-   - **TypeScript Compiler (tsc)**
-     - 標準コンパイラで型チェック付きビルドを保証
-     - 追加ツール不要でシンプルな構成
-     - `tsconfig.json`で出力設定を一元管理
+1. **Lint**: SwiftLint
+   - 設定ファイル: `.swiftlint.yml`
+   - 不要な警告は `disabled_rules` で個別に外す
+2. **Format**: swift-format
+   - 設定ファイル: `.swift-format`
+3. **ビルド・テスト**: `xcodebuild`
+4. **配信**: Fastlane / Xcode Cloud(任意)
 
 **実装方法**:
 
-**1. CI/CD (GitHub Actions)**
+#### 1. Pre-commit フック(任意)
+
+`.git/hooks/pre-commit`(または `lefthook` などの管理ツール) で以下を実行:
+
+```bash
+#!/bin/sh
+set -e
+swiftlint lint --strict
+swift-format lint -r src/
+```
+
+#### 2. CI/CD (例: GitHub Actions の macOS runner)
+
 ```yaml
 # .github/workflows/ci.yml
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  build-and-test:
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run test
-      - run: npm run build
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+
+      - name: Install tools
+        run: |
+          brew install swiftlint swift-format
+
+      - name: SwiftLint
+        run: swiftlint lint --strict src/
+
+      - name: swift-format
+        run: swift-format lint -r src/
+
+      - name: Build
+        run: |
+          xcodebuild \
+            -project src/MyApp.xcodeproj \
+            -scheme MyApp \
+            -destination 'platform=iOS Simulator,name=iPhone 15' \
+            build
+
+      - name: Test
+        run: |
+          xcodebuild test \
+            -project src/MyApp.xcodeproj \
+            -scheme MyApp \
+            -destination 'platform=iOS Simulator,name=iPhone 15'
 ```
 
-**2. Pre-commit フック (Husky 9.x + lint-staged)**
-```json
-// package.json
-{
-  "scripts": {
-    "prepare": "husky",
-    "lint": "eslint .",
-    "format": "prettier --write .",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "build": "tsc"
-  },
-  "lint-staged": {
-    "*.{ts,tsx}": [
-      "eslint --fix",
-      "prettier --write"
-    ]
-  }
-}
-```
-```bash
-# .husky/pre-commit
-npm run lint-staged
-npm run typecheck
-```
+> プロジェクトが Xcode Cloud を採用する場合は `ci_scripts/` を活用してください。
 
-**導入効果**:
-- コミット前に自動チェックが走り、不具合コードの混入を防止
-- PR作成時に自動でCI実行され、マージ前に品質を担保
-- 早期発見により、修正コストを最大80%削減（バグ検出が本番後の場合と比較）
+#### 3. リリースの自動化(任意)
 
-**この構成を選んだ理由**:
-- 2025年時点でのTypeScriptエコシステムにおける標準的かつモダンな構成
-- ツール間の互換性が高く、設定の衝突が少ない
-- 開発体験と実行速度のバランスが優れている
+- **Fastlane**: TestFlight / App Store への配信を `fastlane release` などにまとめる
+- バージョニング: `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` を Fastlane の `increment_build_number` などで管理
+
+### 導入効果
+
+- ローカル + CI で二重に品質チェックが走る
+- PR 作成時に自動でビルド・テストが流れ、マージ前に品質を担保
+- リリース手順が属人化しない
 
 ## チェックリスト
 
 - [ ] ブランチ戦略が決まっている
-- [ ] コミットメッセージ規約が明確である
-- [ ] PRテンプレートが用意されている
+- [ ] コミットメッセージ規約(Conventional Commits)が共有されている
+- [ ] PR テンプレートが用意されている
 - [ ] テストの種類とカバレッジ目標が設定されている
 - [ ] コードレビュープロセスが定義されている
-- [ ] CI/CDパイプラインが構築されている
+- [ ] CI/CD パイプライン(macOS runner / Xcode Cloud)が構築されている
+- [ ] SwiftLint / swift-format の設定が共有されている
+- [ ] 配信(TestFlight / App Store)の手順が文書化されている

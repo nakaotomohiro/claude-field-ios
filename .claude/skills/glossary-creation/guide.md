@@ -1,4 +1,4 @@
-# 用語集作成ガイド
+# 用語集作成ガイド (iOS / Swift プロジェクト)
 
 ## 基本原則
 
@@ -16,15 +16,15 @@
 ```markdown
 ## タスク (Task)
 **定義**: ユーザーが完了すべき作業の単位。タイトル、説明、期限、
-ステータス(未着手/進行中/完了)を持つ。
+ステータス(未着手/進行中/完了)、優先度を持つ。
 
-**関連用語**: サブタスク、タスクグループ
+**関連用語**: サブタスク、タスクグループ、タスクステータス
 
 **使用例**:
-- 「タスクを追加する」: 新しいタスクをシステムに登録する
+- 「タスクを追加する」: 新しいタスクをアプリに登録する
 - 「タスクを完了する」: タスクのステータスを完了に変更する
 
-**データモデル**: `src/types/Task.ts`
+**Swift 型**: `Task` (`src/MyApp/Core/Domain/Models/Task.swift`)
 ```
 
 ### 2. 具体例を含める
@@ -35,6 +35,13 @@
 ```markdown
 ## 優先度 (Priority)
 **定義**: タスクの重要度と緊急度を示す3段階の指標
+
+**Swift 型**:
+```swift
+enum TaskPriority: String, Codable, CaseIterable {
+    case high, medium, low
+}
+```
 
 **値の定義**:
 - `high`: 緊急かつ重要。即座に対応が必要
@@ -47,11 +54,8 @@
 - low: 期限が1週間以上先、または期限なし
 
 **使用例**:
-```typescript
-const task: Task = {
-  title: 'セキュリティ脆弱性の修正',
-  priority: 'high', // 緊急対応が必要
-};
+```swift
+let task = Task(title: "セキュリティ脆弱性の修正", priority: .high)
 ```
 ```
 
@@ -59,7 +63,6 @@ const task: Task = {
 
 用語同士の関係性を明確にします。
 
-**例**:
 ```markdown
 ## タスク (Task)
 **定義**: [定義]
@@ -67,11 +70,7 @@ const task: Task = {
 **関連用語**:
 - [サブタスク](#サブタスク): タスクを細分化したもの
 - [タスクグループ](#タスクグループ): 複数のタスクをまとめたもの
-- [ステータス](#タスクステータス): タスクの進行状態
-
-**親子関係**:
-- 親: タスクグループ
-- 子: サブタスク
+- [タスクステータス](#タスクステータス): タスクの進行状態
 ```
 
 ## 用語の分類方法
@@ -92,7 +91,7 @@ const task: Task = {
 
 **使用例**: [具体的な使用シーン]
 
-**データモデル**: [該当するファイルパス]
+**Swift 型**: [該当する Swift 型と配置先]
 
 **英語表記**: [English term] (グローバル展開がある場合)
 ```
@@ -105,11 +104,11 @@ const task: Task = {
 
 **説明**:
 ステアリングファイルは `.steering/[YYYYMMDD]-[task-name]/` ディレクトリに
-配置され、タスク完了後1-2週間で削除されます。タスクの仕様、実装メモ、
-レビュー記録などを含みます。
+配置され、タスク完了後に削除またはアーカイブされます。タスクの仕様、
+実装メモ、レビュー記録などを含みます。
 
 **関連用語**:
-- [永続ドキュメント](#永続ドキュメント): 長期保存されるドキュメント
+- [永続ドキュメント](#永続ドキュメント): 長期保存される `docs/` 配下の設計ドキュメント
 - [タスクモード](#タスクモード): ステアリングファイルを使用する開発モード
 
 **使用例**:
@@ -119,10 +118,10 @@ const task: Task = {
 **ディレクトリ構造**:
 ```
 .steering/
-└── 20250101-add-priority-feature/
-    ├── requirements.md      # 今回の作業の要求内容
-    ├── design.md            # 変更内容の設計
-    └── tasklist.md          # タスクリスト
+└── 20260101-add-priority-feature/
+    ├── requirements.md
+    ├── design.md
+    └── tasklist.md
 ```
 
 **英語表記**: Steering File
@@ -132,7 +131,6 @@ const task: Task = {
 
 **対象**: 使用している技術、フレームワーク、ツール
 
-**定義すべき項目**:
 ```markdown
 ## [技術名]
 
@@ -155,31 +153,32 @@ const task: Task = {
 
 **例**:
 ```markdown
-## TypeScript
+## SwiftUI
 
-**定義**: JavaScriptに静的型付けを追加したプログラミング言語
+**定義**: Apple が提供する宣言的 UI フレームワーク
 
-**公式サイト**: https://www.typescriptlang.org/
+**公式サイト**: https://developer.apple.com/xcode/swiftui/
 
 **本プロジェクトでの用途**:
-全てのソースコードをTypeScriptで記述し、型安全性を確保しています。
+全画面を SwiftUI で実装。状態と UI のバインディングにより、
+状態管理と再描画の整合性を最小コードで実現する。
+UIKit 連携が必要な箇所のみ `UIViewRepresentable` で橋渡しする。
 
-**バージョン**: 5.3.x
+**バージョン**: iOS 16+ 対応
 
 **選定理由**:
-- 大規模開発での保守性向上
-- エディタの補完機能による開発効率向上
-- コンパイル時のエラー検出
+- Preview による高速な反復開発
+- 状態に応じた自動再描画
+- ダークモード / Dynamic Type 対応が容易
 
 **代替技術**:
-- JavaScript ESM: 型チェックの恩恵が受けられない
-- Flow: エコシステムの成熟度でTypeScriptに劣る
+- UIKit: 細かい制御は強いが、コード量が増えやすい
+- React Native / Flutter: クロスプラットフォーム対応の代わりに
+  ネイティブ機能の追従が遅れる
 
 **関連ドキュメント**:
 - [アーキテクチャ設計書](./architecture.md#技術スタック)
-- [開発ガイドライン](./development-guidelines.md#TypeScript規約)
-
-**設定ファイル**: `tsconfig.json`
+- [開発ガイドライン](./development-guidelines.md#SwiftUI-の書き方)
 ```
 
 ### 略語・頭字語の定義
@@ -187,32 +186,35 @@ const task: Task = {
 **原則**:
 - 正式名称を明記
 - 初出時は略語と正式名称を併記
-- プロジェクト固有の略語は避ける (一般的な略語のみ使用)
+- プロジェクト固有の略語は避ける
 
 **例**:
 ```markdown
-## CLI
+## MVVM
 
-**正式名称**: Command Line Interface
+**正式名称**: Model-View-ViewModel
 
-**意味**: コマンドラインから操作するインターフェース
+**意味**: View の状態管理を ViewModel が担う UI アーキテクチャパターン
 
-**本プロジェクトでの使用**:
-Devtaskツールのメインインターフェースとして使用。ユーザーは
-`devtask add "タスク"` のようなコマンドでタスクを操作します。
+**本プロジェクトでの適用**:
+View(SwiftUI)が ViewModel を `@StateObject` で保持し、ユーザー操作を ViewModel
+のメソッドへ委譲、ViewModel が `@Published` プロパティを更新することで View が
+再描画される。
 
-**実装**: `src/cli/` ディレクトリ
+**実装**: `src/MyApp/Features/` 配下
 
-**代替インターフェース**: GUI版の実装は将来の拡張として検討中
+**関連用語**:
+- [Service / UseCase](#service): ビジネスロジックの実装層
+- [Repository](#repository): データソース抽象化層
 
 ## TDD
 
 **正式名称**: Test-Driven Development
 
-**意味**: テスト駆動開発。テストを先に書いてから実装を行う開発手法
+**意味**: テストを先に書いてから実装を行う開発手法
 
 **本プロジェクトでの適用**:
-全ての新機能開発でTDDを採用しています。
+ロジック層(Service / Repository / ドメインモデル)で TDD を採用。
 
 **手順**:
 1. テストを書く
@@ -221,31 +223,12 @@ Devtaskツールのメインインターフェースとして使用。ユーザ�
 4. テストを実行 → 成功を確認
 5. リファクタリング
 
-**参考**: [開発ガイドライン](./development-guidelines.md#TDD)
+**参考**: [開発ガイドライン](./development-guidelines.md#テスト戦略)
 ```
 
 ### アーキテクチャ用語の定義
 
 **対象**: システム設計・パターンに関する概念
-
-**定義すべき項目**:
-```markdown
-## [概念]
-
-**定義**: [アーキテクチャ概念の説明]
-
-**本プロジェクトでの適用**: [具体的な実装方法]
-
-**メリット**: [採用理由]
-
-**デメリット**: [制約・トレードオフ]
-
-**関連コンポーネント**: [関連するコンポーネント]
-
-**図解**: [構造図]
-
-**参考資料**: [参考文献やURL]
-```
 
 **例**:
 ```markdown
@@ -255,37 +238,43 @@ Devtaskツールのメインインターフェースとして使用。ユーザ�
 一方向の依存関係を持たせる設計パターン
 
 **本プロジェクトでの適用**:
-3層アーキテクチャを採用しています:
 
 ```
-UIレイヤー (cli/)
+View (SwiftUI)
     ↓
-サービスレイヤー (services/)
+ViewModel
     ↓
-データレイヤー (repositories/)
+Service / UseCase
+    ↓
+Repository
+    ↓
+Data Source (Local / Remote)
 ```
 
 **各層の責務**:
-- UIレイヤー: ユーザー入力の受付と表示
-- サービスレイヤー: ビジネスロジックの実装
-- データレイヤー: データの永続化と取得
+- **View**: 状態の表示、ユーザー入力の受付
+- **ViewModel**: View の状態保持、ユースケース呼び出し
+- **Service / UseCase**: ビジネスロジック
+- **Repository**: データの抽象化
+- **Data Source**: 実際の入出力(API / SwiftData / Keychain)
 
 **メリット**:
 - 関心の分離による保守性向上
-- テストが容易 (各層を独立してテスト可能)
+- 各層を独立してテスト可能
 - 変更の影響範囲が限定的
 
 **デメリット**:
-- 小規模プロジェクトでは過剰設計になる可能性
-- レイヤー間のデータ変換でオーバーヘッド
+- 小規模アプリでは過剰になる可能性
+- 層間のデータ変換のオーバーヘッド
 
 **依存関係のルール**:
-- ✅ UIレイヤー → サービスレイヤー
-- ✅ サービスレイヤー → データレイヤー
-- ❌ データレイヤー → サービスレイヤー
-- ❌ データレイヤー → UIレイヤー
+- ✅ View → ViewModel
+- ✅ ViewModel → Service
+- ✅ Service → Repository
+- ❌ Repository → Service
+- ❌ Service → ViewModel
 
-**実装箇所**: `src/` ディレクトリの構造に反映
+**実装箇所**: `src/MyApp/` のディレクトリ構造に反映
 
 **参考資料**:
 - [アーキテクチャ設計書](./architecture.md)
@@ -294,146 +283,112 @@ UIレイヤー (cli/)
 
 ## 状態遷移の定義
 
-**対象**: エンティティのステータスや状態
-
-**定義方法**:
-
-1. **表形式で列挙**
-2. **遷移条件を明記**
-3. **Mermaid図で可視化**
-
 **例**:
 ```markdown
 ## タスクステータス (Task Status)
 
 **定義**: タスクの進行状態を示す列挙型
 
+**Swift 型**:
+```swift
+enum TaskStatus: String, Codable, CaseIterable {
+    case todo
+    case inProgress
+    case completed
+}
+```
+
 **取りうる値**:
 
 | ステータス | 意味 | 遷移条件 | 次の状態 |
 |----------|------|---------|---------|
-| `todo` | 未着手 | タスク作成時の初期状態 | `in_progress` |
-| `in_progress` | 進行中 | ユーザーがタスクを開始 | `completed`, `todo` |
-| `completed` | 完了 | ユーザーがタスクを完了 | `todo` (再オープン可能) |
+| `todo` | 未着手 | タスク作成時の初期状態 | `inProgress` |
+| `inProgress` | 進行中 | ユーザーがタスクを開始 | `completed` / `todo` |
+| `completed` | 完了 | ユーザーがタスクを完了 | `todo`(再オープン) |
 
 **状態遷移図**:
 ```mermaid
 stateDiagram-v2
     [*] --> todo: タスク作成
-    todo --> in_progress: 作業開始
-    in_progress --> completed: 完了
-    in_progress --> todo: 中断
+    todo --> inProgress: 作業開始
+    inProgress --> completed: 完了
+    inProgress --> todo: 中断
     completed --> todo: 再オープン
     completed --> [*]: アーカイブ
 ```
 
 **実装**:
-```typescript
-// src/types/Task.ts
-export type TaskStatus = 'todo' | 'in_progress' | 'completed';
-
-// 状態遷移の検証
-function canTransition(
-  from: TaskStatus,
-  to: TaskStatus
-): boolean {
-  const validTransitions: Record<TaskStatus, TaskStatus[]> = {
-    todo: ['in_progress'],
-    in_progress: ['completed', 'todo'],
-    completed: ['todo'],
-  };
-  return validTransitions[from].includes(to);
+```swift
+struct TaskStatusTransition {
+    static func canTransition(from: TaskStatus, to: TaskStatus) -> Bool {
+        switch (from, to) {
+        case (.todo, .inProgress),
+             (.inProgress, .completed),
+             (.inProgress, .todo),
+             (.completed, .todo):
+            return true
+        default:
+            return false
+        }
+    }
 }
 ```
-
-**ビジネスルール**:
-- `todo` → `completed` への直接遷移は禁止
-- 完了したタスクは再オープン可能
-- アーカイブされたタスクは変更不可
 ```
 
 ## エラー・例外の定義
 
-**対象**: システムで定義されているエラークラス
-
-**定義すべき項目**:
-```markdown
-## [エラー名]
-
-**クラス名**: `[ErrorClassName]`
-
-**継承元**: `Error` または `[ParentError]`
-
-**発生条件**: [どういう時に発生するか]
-
-**エラーメッセージフォーマット**: [メッセージの形式]
-
-**対処方法**:
-- ユーザー: [ユーザーがすべきこと]
-- 開発者: [開発者がすべきこと]
-
-**エラーコード**: [該当する場合]
-
-**ログレベル**: [ERROR, WARN, INFO]
-
-**実装箇所**: [ファイルパス]
-
-**使用例**: [コード例]
-```
-
 **例**:
 ```markdown
-## バリデーションエラー (Validation Error)
+## ValidationError
 
-**クラス名**: `ValidationError`
+**型名**: `ValidationError`
 
-**継承元**: `Error`
+**準拠**: `Error`, `LocalizedError`
 
 **発生条件**:
 ユーザー入力がビジネスルールに違反した場合に発生します。
-
-**エラーメッセージフォーマット**:
-```
-[フィールド名]: [エラー内容]
-```
 
 **対処方法**:
 - ユーザー: エラーメッセージに従って入力を修正
 - 開発者: バリデーションロジックが正しいか確認
 
-**エラーコード**: `VAL-XXX` (XXXは3桁の数値)
+**ログレベル**: warn(ユーザー起因のため)
 
-**ログレベル**: WARN (ユーザー起因のエラーのため)
-
-**実装箇所**: `src/errors/ValidationError.ts`
+**実装箇所**: `src/MyApp/Core/Domain/Errors/ValidationError.swift`
 
 **使用例**:
-```typescript
-// エラーのスロー
-if (title.length === 0) {
-  throw new ValidationError(
-    'タイトルは必須です',
-    'title',
-    title
-  );
+```swift
+struct ValidationError: LocalizedError {
+    let field: String
+    let message: String
+
+    var errorDescription: String? { message }
 }
 
-// エラーのハンドリング
-try {
-  await taskService.create(data);
-} catch (error) {
-  if (error instanceof ValidationError) {
-    console.error(`入力エラー: ${error.message}`);
-    console.error(`フィールド: ${error.field}`);
-  }
+// スロー
+guard !title.isEmpty else {
+    throw ValidationError(field: "title", message: "タイトルは必須です")
+}
+
+// ハンドリング
+do {
+    try await service.create(data)
+} catch let error as ValidationError {
+    // フィールド名と一緒に UI 上に表示
+    self.errors[error.field] = error.message
 }
 ```
-
-**関連するバリデーション**:
-- タイトル: 1-200文字
-- 期限: 現在時刻以降
-- 優先度: high, medium, low のいずれか
 ```
+
+## iOS / Apple プラットフォーム特有の用語
+
+iOS 開発で頻出する用語のうち、プロジェクト固有の方針に関わるものを掲載します。
+
+例:
+- **TestFlight**: ベータ配信プラットフォーム。社内検証で利用。
+- **App Privacy / Nutrition Label**: App Store Connect で開示するプライバシー情報。本プロジェクトでは「収集データなし」想定。
+- **ATS (App Transport Security)**: HTTPS を強制する仕組み。本プロジェクトでは例外を許可しない。
+- **Universal App**: iPhone / iPad 双方で動作するアプリ。本プロジェクトでは [iPhone のみ / Universal] とする。
 
 ## 用語の保守・更新
 
@@ -442,31 +397,18 @@ try {
 **追加すべき時**:
 - 新しい概念が導入された
 - チームメンバーから質問があった用語
-- ドキュメントで3回以上出現する用語
-- 外部サービスやAPIを統合した時
+- ドキュメントで 3 回以上出現する用語
+- 外部 SDK / API を統合した時
 
 **追加不要な時**:
-- プログラミング一般の用語 (変数、関数など)
+- プログラミング一般の用語(変数、関数など)
 - 一度しか使わない一時的な用語
 
 ### 更新のワークフロー
 
-1. **用語の追加・変更**
-   - 適切なカテゴリに追加
-   - 定義項目を全て埋める
-   - 関連用語をリンク
-
-2. **レビュー**
-   - チームメンバーに共有
-   - 定義の妥当性を確認
-
-3. **変更履歴の記録**
-   - 用語集の変更履歴テーブルを更新
-   - コミットメッセージに記載
-
-4. **影響範囲の確認**
-   - 用語を使用している箇所を検索
-   - 必要に応じてドキュメントを更新
+1. **用語の追加・変更**: 適切なカテゴリに追加し、定義項目をすべて埋める
+2. **レビュー**: チームメンバーに共有、定義の妥当性を確認
+3. **影響範囲の確認**: 用語を使用している箇所を検索し、必要に応じて他ドキュメントを更新
 
 ### 索引の管理
 
@@ -476,7 +418,7 @@ try {
 ## 索引
 
 ### あ行
-- [アーカイブ](#アーカイブ) - プロセス用語
+- [アクセシビリティ](#アクセシビリティ) - iOS 用語
 - [エラーハンドリング](#エラーハンドリング) - 技術用語
 
 ### か行
@@ -484,20 +426,21 @@ try {
 
 ### さ行
 - [ステアリングファイル](#ステアリングファイル) - ドメイン用語
-- [ステータス](#タスクステータス) - データモデル用語
 
 ### た行
 - [タスク](#タスク) - ドメイン用語
 - [TDD](#TDD) - 略語
 
 ### A-Z
-- [CLI](#CLI) - 略語
-- [TypeScript](#TypeScript) - 技術用語
+- [MVVM](#MVVM) - 略語
+- [SwiftUI](#SwiftUI) - 技術用語
+- [TestFlight](#TestFlight) - iOS 用語
 ```
 
 ## チェックリスト
 
 - [ ] 全ての用語が明確に定義されている
+- [ ] Swift 型で表現される概念は型名と配置パスを明記している
 - [ ] 具体例が含まれている
 - [ ] 関連用語がリンクされている
 - [ ] カテゴリが適切に分類されている

@@ -1,47 +1,62 @@
-# Temporary files
-tmp/
+# ===== Swift / Xcode =====
 
-# Node.js
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+## User settings
+xcuserdata/
+*.xcuserstate
+*.xcuserdatad/
 
-# Build outputs
-dist/
+## Xcode build artifacts
 build/
-*.tsbuildinfo
+DerivedData/
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
 
-# Environment variables
-.env
-.env.local
-.env.*.local
+## Swift Package Manager
+.swiftpm/
+.build/
+Package.resolved
 
-# Logs
-logs/
-*.log
+## CocoaPods (使う場合)
+Pods/
 
-# OS files
+## Carthage (使う場合)
+Carthage/Build/
+Carthage/Checkouts/
+
+## fastlane (使う場合)
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output
+
+## Provisioning / signing
+*.mobileprovision
+*.p12
+*.cer
+
+# ===== OS / Editor =====
 .DS_Store
 Thumbs.db
-
-# IDE
-.vscode/
 .idea/
 *.swp
 *.swo
 *~
 
-# Testing
-coverage/
-.nyc_output/
+# ===== Project specific =====
+
+# Temporary files
+tmp/
+
+# Logs
+logs/
+*.log
 
 # Steering files (task management - temporary)
 .steering/*
 !.steering/.gitkeep
 
-# Lock files (keep package-lock.json for consistency)
-# yarn.lock
-.devcontainer/devcontainer-lock.json
-
+# Claude Code local settings
 .claude/settings.local.json

@@ -1,17 +1,18 @@
-# 機能設計書作成ガイド
+# 機能設計書作成ガイド (iOS / Swift / SwiftUI)
 
-このガイドは、プロダクト要求定義書(PRD)に基づいて機能設計書を作成するための実践的な指針を提供します。
+このガイドは、プロダクト要求定義書(PRD)に基づいて iOS アプリの機能設計書を作成するための実践的な指針を提供します。
 
 ## 機能設計書の目的
 
 機能設計書は、PRDで定義された「何を作るか」を「どう実現するか」に落とし込むドキュメントです。
 
 **主な内容**:
-- システム構成図
-- データモデル
-- コンポーネント設計
-- アルゴリズム設計（該当する場合）
-- UI設計
+- システム構成図(View / ViewModel / Service / Repository などのレイヤー)
+- データモデル(Swift `struct` / `enum`)
+- 画面遷移図
+- 主要画面の役割と状態
+- ユースケース(シーケンス図)
+- アルゴリズム設計(該当する場合)
 - エラーハンドリング
 
 ## 作成の基本フロー
@@ -31,318 +32,228 @@ PRDの内容に基づいて機能設計書を作成してください。
 
 #### Mermaid記法の使用
 
-システム構成図はMermaid記法で記述します。
+iOS アプリでは、概ね以下のレイヤー構成を基本とします(MVVM + Repository ベース)。
 
-**基本的な3層アーキテクチャの例**:
 ```mermaid
 graph TB
     User[ユーザー]
-    CLI[CLIレイヤー]
-    Service[サービスレイヤー]
-    Data[データレイヤー]
+    View[View レイヤー (SwiftUI)]
+    ViewModel[ViewModel]
+    Service[Service / UseCase]
+    Repository[Repository]
+    Local[(Local: SwiftData / Core Data / UserDefaults / Keychain)]
+    Remote[Remote API]
 
-    User --> CLI
-    CLI --> Service
-    Service --> Data
-```
-
-**より詳細な例**:
-```mermaid
-graph TB
-    User[ユーザー]
-    CLI[CLIインターフェース]
-    Commander[Commander.js]
-    TaskManager[TaskManager]
-    PriorityEstimator[PriorityEstimator]
-    FileStorage[FileStorage]
-    JSON[(tasks.json)]
-
-    User --> CLI
-    CLI --> Commander
-    Commander --> TaskManager
-    TaskManager --> PriorityEstimator
-    TaskManager --> FileStorage
-    FileStorage --> JSON
+    User --> View
+    View --> ViewModel
+    ViewModel --> Service
+    Service --> Repository
+    Repository --> Local
+    Repository --> Remote
 ```
 
 ### ステップ3: データモデル定義
 
-#### TypeScript型定義で明確に
+#### Swift 型定義で明確に
 
-データモデルはTypeScriptのインターフェースで定義します。
+データモデルは Swift の `struct` / `enum` で定義します。
 
-**基本的なTask型の例**:
-```typescript
-interface Task {
-  id: string;                    // UUID v4
-  title: string;                 // 1-200文字
-  description?: string;          // オプション、Markdown形式
-  status: TaskStatus;            // 'todo' | 'in_progress' | 'completed'
-  priority: TaskPriority;        // 'high' | 'medium' | 'low'
-  estimatedPriority?: TaskPriority;  // 自動推定された優先度
-  dueDate?: Date;                // 期限
-  createdAt: Date;               // 作成日時
-  updatedAt: Date;               // 更新日時
-  statusHistory?: StatusChange[]; // ステータス変更履歴
+**基本的な Task 型の例**:
+```swift
+struct Task: Identifiable, Codable, Hashable {
+    let id: UUID
+    var title: String                    // 1-200 文字
+    var description: String?             // オプション、Markdown 形式
+    var status: TaskStatus
+    var priority: TaskPriority
+    var dueDate: Date?
+    let createdAt: Date
+    var updatedAt: Date
 }
 
-type TaskStatus = 'todo' | 'in_progress' | 'completed';
-type TaskPriority = 'high' | 'medium' | 'low';
+enum TaskStatus: String, Codable, CaseIterable {
+    case todo
+    case inProgress
+    case completed
+}
 
-interface StatusChange {
-  from: TaskStatus;
-  to: TaskStatus;
-  changedAt: Date;
+enum TaskPriority: String, Codable, CaseIterable {
+    case high, medium, low
 }
 ```
 
 **重要なポイント**:
-- 各フィールドにコメントで説明を追加
-- 制約（文字数、形式など）を明記
-- オプションフィールドには`?`を付ける
-- 型エイリアスで可読性を向上
+- 値型(`struct`)を基本とし、共有が必要な場合のみ `class` / `actor` を検討
+- `Codable` / `Identifiable` / `Hashable` を必要に応じて適用
+- 制約(文字数・形式など)はバリデーション層に集約し、コメントで明示
+- オプションフィールドは `?` を付ける
 
-#### ER図の作成
+### ステップ4: 画面遷移とコンポーネント設計
 
-複数のエンティティがある場合、ER図で関連を示します。
+#### 画面遷移図(Mermaid)
 
 ```mermaid
-erDiagram
-    TASK ||--o{ SUBTASK : has
-    TASK ||--o{ TAG : has
-    USER ||--o{ TASK : creates
-
-    TASK {
-        string id PK
-        string title
-        string status
-        datetime createdAt
-    }
-    SUBTASK {
-        string id PK
-        string taskId FK
-        string title
-    }
+stateDiagram-v2
+    [*] --> Splash
+    Splash --> Login: 未ログイン
+    Splash --> Home: ログイン済み
+    Login --> Home: 認証成功
+    Home --> Detail: タスク選択
+    Detail --> Edit: 編集
+    Edit --> Detail: 保存
 ```
 
-### ステップ4: コンポーネント設計
+#### 各レイヤーの責務
 
-各レイヤーの責務を明確にします。
+**View (SwiftUI)**
 
-#### CLIレイヤー
+責務: ユーザー入力の受付、状態の表示
+禁止: ビジネスロジック、データ永続化への直接アクセス
 
-**責務**: ユーザー入力の受付、バリデーション、結果の表示
+```swift
+struct TaskListView: View {
+    @StateObject private var viewModel: TaskListViewModel
 
-```typescript
-// CommandLineInterface
-class CLI {
-  // ユーザー入力を受け付ける
-  parseArguments(): Command;
-
-  // 結果を表示する
-  displayResult(result: Result): void;
-
-  // エラーを表示する
-  displayError(error: Error): void;
+    var body: some View {
+        List(viewModel.tasks) { task in
+            TaskRow(task: task)
+        }
+        .task { await viewModel.load() }
+        .alert("エラー", isPresented: .constant(viewModel.errorMessage != nil)) {
+            Button("OK") { viewModel.errorMessage = nil }
+        } message: {
+            Text(viewModel.errorMessage ?? "")
+        }
+    }
 }
 ```
 
-#### サービスレイヤー
+**ViewModel**
 
-**責務**: ビジネスロジックの実装
+責務: View の状態を保持し、ユースケースを呼び出して View に提示する
+禁止: SwiftUI への依存
 
-```typescript
-// TaskManager
-class TaskManager {
-  // タスクを作成する
-  createTask(data: CreateTaskData): Task;
+```swift
+@MainActor
+final class TaskListViewModel: ObservableObject {
+    @Published private(set) var tasks: [Task] = []
+    @Published var errorMessage: String?
 
-  // タスク一覧を取得する
-  listTasks(filter?: FilterOptions): Task[];
+    private let service: TaskServiceProtocol
 
-  // タスクを更新する
-  updateTask(id: string, data: UpdateTaskData): Task;
+    init(service: TaskServiceProtocol) {
+        self.service = service
+    }
 
-  // タスクを削除する
-  deleteTask(id: string): void;
+    func load() async {
+        do {
+            tasks = try await service.fetchAll()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
 }
 ```
 
-#### データレイヤー
+**Service / UseCase**
 
-**責務**: データの永続化と取得
+責務: ビジネスロジックの実装
 
-```typescript
-// FileStorage
-class FileStorage {
-  // データを保存する
-  save(data: any): void;
+```swift
+protocol TaskServiceProtocol {
+    func fetchAll() async throws -> [Task]
+    func create(_ data: CreateTaskData) async throws -> Task
+}
 
-  // データを読み込む
-  load(): any;
+struct TaskService: TaskServiceProtocol {
+    let repository: TaskRepositoryProtocol
 
-  // ファイルが存在するか確認する
-  exists(): boolean;
+    func fetchAll() async throws -> [Task] {
+        try await repository.findAll()
+    }
+
+    func create(_ data: CreateTaskData) async throws -> Task {
+        try TaskValidator.validate(data)
+        var task = Task(data: data)
+        task.estimatedPriority = PriorityEstimator().estimate(task)
+        return try await repository.save(task)
+    }
+}
+```
+
+**Repository**
+
+責務: データソース(API / ローカル DB)の入出力
+
+```swift
+protocol TaskRepositoryProtocol {
+    func findAll() async throws -> [Task]
+    func findById(_ id: UUID) async throws -> Task?
+    func save(_ task: Task) async throws -> Task
+    func delete(id: UUID) async throws
 }
 ```
 
 ### ステップ5: アルゴリズム設計（該当する場合）
 
-複雑なロジック（例: 優先度自動推定）は詳細に設計します。
+複雑なロジック(例: 優先度自動推定)は詳細に設計します。
 
 #### 優先度自動推定アルゴリズムの例
 
-**目的**: タスクの期限、作成日時、ステータスから優先度を自動推定
-
-**計算ロジック**:
+**目的**: タスクの期限・作成日時・ステータスから優先度を自動推定
 
 ##### ステップ1: 期限スコア計算（0-100点）
 ```
-- 期限超過: 100点（最高）
-- 期限まで0-3日: 90点
-- 期限まで4-7日: 70点
-- 期限まで8-14日: 50点
-- 期限まで14日以上: 30点
-- 期限設定なし: 20点
+- 期限超過: 100 点
+- 期限まで 0-3 日: 90 点
+- 期限まで 4-7 日: 70 点
+- 期限まで 8-14 日: 50 点
+- 期限まで 14 日以上: 30 点
+- 期限設定なし: 20 点
 ```
 
-**計算式**:
-```typescript
-function calculateDeadlineScore(dueDate?: Date): number {
-  if (!dueDate) return 20;
-
-  const now = new Date();
-  const daysRemaining = Math.floor((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-
-  if (daysRemaining < 0) return 100;  // 期限超過
-  if (daysRemaining <= 3) return 90;
-  if (daysRemaining <= 7) return 70;
-  if (daysRemaining <= 14) return 50;
-  return 30;
+```swift
+func deadlineScore(dueDate: Date?) -> Int {
+    guard let dueDate else { return 20 }
+    let days = Calendar.current.dateComponents([.day], from: .now, to: dueDate).day ?? 0
+    if days < 0 { return 100 }
+    if days <= 3 { return 90 }
+    if days <= 7 { return 70 }
+    if days <= 14 { return 50 }
+    return 30
 }
 ```
 
-##### ステップ2: 経過時間スコア計算（0-100点）
+##### ステップ2: ステータススコア計算
 ```
-- 作成から30日以上: 100点（最高）
-- 作成から21-30日: 80点
-- 作成から14-21日: 60点
-- 作成から7-14日: 40点
-- 作成から7日未満: 20点
+- inProgress: 100 / todo: 50 / completed: 0
 ```
 
-**計算式**:
-```typescript
-function calculateAgeScore(createdAt: Date): number {
-  const now = new Date();
-  const daysOld = Math.floor((now.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24));
-
-  if (daysOld >= 30) return 100;
-  if (daysOld >= 21) return 80;
-  if (daysOld >= 14) return 60;
-  if (daysOld >= 7) return 40;
-  return 20;
+```swift
+func statusScore(_ status: TaskStatus) -> Int {
+    switch status {
+    case .inProgress: 100
+    case .todo: 50
+    case .completed: 0
+    }
 }
 ```
 
-##### ステップ3: ステータススコア計算（0-100点）
+##### ステップ3: 総合スコア計算と分類
 ```
-- 進行中 (in_progress): 100点（最高優先）
-- 未着手 (todo): 50点
-- 完了 (completed): 0点
+総合 = 期限 × 0.5 + 経過日数 × 0.2 + ステータス × 0.3
 ```
 
-**計算式**:
-```typescript
-function calculateStatusScore(status: TaskStatus): number {
-  if (status === 'in_progress') return 100;
-  if (status === 'todo') return 50;
-  return 0;  // completed
-}
-```
-
-##### ステップ4: 総合スコア計算
-
-**加重平均**:
-```
-総合スコア = (期限スコア × 50%) + (経過時間スコア × 20%) + (ステータススコア × 30%)
-```
-
-**計算式**:
-```typescript
-function calculateTotalScore(task: Task): number {
-  const deadlineScore = calculateDeadlineScore(task.dueDate);
-  const ageScore = calculateAgeScore(task.createdAt);
-  const statusScore = calculateStatusScore(task.status);
-
-  return (deadlineScore * 0.5) + (ageScore * 0.2) + (statusScore * 0.3);
-}
-```
-
-##### ステップ5: 優先度分類
-
-**閾値による分類**:
-```
-- 70点以上: high（高優先度）
-- 40-70点: medium（中優先度）
-- 40点未満: low（低優先度）
-```
-
-**計算式**:
-```typescript
-function estimatePriority(task: Task): TaskPriority {
-  const score = calculateTotalScore(task);
-
-  if (score >= 70) return 'high';
-  if (score >= 40) return 'medium';
-  return 'low';
-}
-```
-
-**完全な実装例**:
-```typescript
-class PriorityEstimator {
-  estimate(task: Task): TaskPriority {
-    const deadlineScore = this.calculateDeadlineScore(task.dueDate);
-    const ageScore = this.calculateAgeScore(task.createdAt);
-    const statusScore = this.calculateStatusScore(task.status);
-
-    const totalScore = (deadlineScore * 0.5) + (ageScore * 0.2) + (statusScore * 0.3);
-
-    if (totalScore >= 70) return 'high';
-    if (totalScore >= 40) return 'medium';
-    return 'low';
-  }
-
-  private calculateDeadlineScore(dueDate?: Date): number {
-    if (!dueDate) return 20;
-
-    const now = new Date();
-    const daysRemaining = Math.floor((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-
-    if (daysRemaining < 0) return 100;
-    if (daysRemaining <= 3) return 90;
-    if (daysRemaining <= 7) return 70;
-    if (daysRemaining <= 14) return 50;
-    return 30;
-  }
-
-  private calculateAgeScore(createdAt: Date): number {
-    const now = new Date();
-    const daysOld = Math.floor((now.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24));
-
-    if (daysOld >= 30) return 100;
-    if (daysOld >= 21) return 80;
-    if (daysOld >= 14) return 60;
-    if (daysOld >= 7) return 40;
-    return 20;
-  }
-
-  private calculateStatusScore(status: TaskStatus): number {
-    if (status === 'in_progress') return 100;
-    if (status === 'todo') return 50;
-    return 0;
-  }
+```swift
+struct PriorityEstimator {
+    func estimate(_ task: Task) -> TaskPriority {
+        let total = Double(deadlineScore(dueDate: task.dueDate)) * 0.5
+                  + Double(ageScore(createdAt: task.createdAt)) * 0.2
+                  + Double(statusScore(task.status)) * 0.3
+        if total >= 70 { return .high }
+        if total >= 40 { return .medium }
+        return .low
+    }
 }
 ```
 
@@ -350,121 +261,115 @@ class PriorityEstimator {
 
 主要なユースケースをシーケンス図で表現します。
 
-**タスク追加のフロー**:
 ```mermaid
 sequenceDiagram
     participant User
-    participant CLI
-    participant TaskManager
-    participant PriorityEstimator
-    participant FileStorage
+    participant View
+    participant VM as ViewModel
+    participant Svc as Service
+    participant Repo as Repository
 
-    User->>CLI: devtask add "タスク"
-    CLI->>CLI: 入力をバリデーション
-    CLI->>TaskManager: createTask(data)
-    TaskManager->>TaskManager: タスクオブジェクト作成
-    TaskManager->>PriorityEstimator: estimate(task)
-    PriorityEstimator-->>TaskManager: 推定優先度
-    TaskManager->>FileStorage: save(task)
-    FileStorage-->>TaskManager: 成功
-    TaskManager-->>CLI: 作成されたタスク
-    CLI-->>User: "タスクを作成しました (ID: xxx)"
+    User->>View: 「追加」タップ
+    View->>VM: addTask(data)
+    VM->>Svc: create(data)
+    Svc->>Svc: バリデーション
+    Svc->>Repo: save(task)
+    Repo-->>Svc: 保存済みタスク
+    Svc-->>VM: タスク
+    VM-->>View: 状態更新
+    View-->>User: リスト再描画
 ```
 
-### ステップ7: UI設計（該当する場合）
+### ステップ7: UI 設計
 
-CLIツールの場合、テーブル表示やカラーコーディングを定義します。
+#### SwiftUI コンポーネント設計の指針
 
-#### テーブル表示
+- 1 画面 = 1 View ファイル
+- 共通要素は `Components/` に切り出し、引数で柔軟性を確保する
+- Preview を必ず用意する(`#Preview { ... }`)
+- ダークモード / Dynamic Type / VoiceOver の動作確認を Preview で行う
 
-```
-┌──────────┬──────────────────┬────────────┬──────────┬───────────────┐
-│ ID       │ タイトル          │ ステータス   │ 優先度    │ 期限           │
-├──────────┼──────────────────┼────────────┼──────────┼───────────────┤
-│ 7a5c6ff0 │ 牛乳を買って帰る.   │ 未着手      │ 高       │ 2025-11-05    │
-│          │                  │            │          │ (あと1日)      │
-└──────────┴──────────────────┴────────────┴──────────┴───────────────┘
-```
+```swift
+struct TaskRow: View {
+    let task: Task
 
-#### カラーコーディング
-
-**ステータスの色分け**:
-- 完了 (completed): 緑
-- 進行中 (in_progress): 黄
-- 未着手 (todo): 白
-
-**優先度の色分け**:
-- 高 (high): 赤
-- 中 (medium): 黄
-- 低 (low): 青
-
-### ステップ8: ファイル構造（該当する場合）
-
-データの保存形式を定義します。
-
-**例: CLIツールのデータ保存**:
-```
-.devtask/
-├── tasks.json      # タスクデータ
-└── config.json     # 設定データ
-```
-
-**tasks.json の例**:
-```json
-{
-  "tasks": [
-    {
-      "id": "7a5c6ff0-5f55-474e-baf7-ea13624d73a4",
-      "title": "牛乳を買って帰る",
-      "description": "",
-      "status": "todo",
-      "priority": "high",
-      "estimatedPriority": "medium",
-      "dueDate": "2025-11-05T00:00:00.000Z",
-      "createdAt": "2025-11-04T10:00:00.000Z",
-      "updatedAt": "2025-11-04T10:00:00.000Z"
+    var body: some View {
+        HStack {
+            Image(systemName: task.status == .completed ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(task.priority.tintColor)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading) {
+                Text(task.title).font(.body)
+                if let due = task.dueDate {
+                    Text(due, style: .date).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("\(task.title), 優先度 \(task.priority.label)"))
     }
-  ]
 }
 ```
+
+### ステップ8: ローカル永続化の選択
+
+| 用途 | 推奨ストレージ | 理由 |
+|------|---------------|------|
+| 大量・関連を持つレコード | SwiftData / Core Data | クエリ・マイグレーション・同期に強い |
+| シンプルな KV(設定値など) | UserDefaults | 軽量・標準 |
+| 機密情報(トークン・パスワード) | Keychain | セキュア |
+| ファイル(画像・添付) | FileManager + Documents/Caches | サイズ管理が必要 |
 
 ### ステップ9: エラーハンドリング
 
 エラーの種類と処理方法を定義します。
 
-| エラー種別 | 処理 | ユーザーへの表示 |
-|-----------|------|-----------------|
-| 入力検証エラー | 処理を中断、エラーメッセージ表示 | "タイトルは1-200文字で入力してください" |
-| ファイル読み込みエラー | 空の初期データで継続 | "データファイルが見つかりません。新規作成します" |
-| タスクが見つからない | 処理を中断、エラーメッセージ表示 | "タスクが見つかりません (ID: xxx)" |
+| エラー種別 | Swift 型 | 処理 | ユーザーへの表示 |
+|-----------|----------|------|-----------------|
+| 入力検証 | `ValidationError` | 該当フィールドへフィードバック | "タイトルは1-200文字で入力してください" |
+| ネットワーク | `NetworkError` | リトライ可能なら再試行 | "通信エラーが発生しました" |
+| 永続化 | `StorageError` | ログ送信、リカバリ | "データの保存に失敗しました" |
+| 認可 | `AuthorizationError` | ログイン画面へ誘導 | "再度ログインしてください" |
+
+```swift
+enum TaskError: LocalizedError {
+    case validation(field: String, message: String)
+    case notFound(id: UUID)
+    case storage(underlying: Error)
+
+    var errorDescription: String? {
+        switch self {
+        case .validation(_, let message): message
+        case .notFound: "タスクが見つかりません"
+        case .storage: "データの保存に失敗しました"
+        }
+    }
+}
+```
 
 ## 機能設計書のレビュー
 
 ### レビュー観点
 
-Claude Codeにレビューを依頼します:
-
 ```
-この機能設計書を評価してください。以下の観点で確認してください:
+この機能設計書を評価してください:
 
 1. PRDの要件を満たしているか
-2. データモデルは具体的か
-3. コンポーネントの責務は明確か
-4. アルゴリズムは実装可能なレベルまで詳細化されているか
-5. エラーハンドリングは網羅されているか
+2. データモデル(Swift 型)は具体的か
+3. View / ViewModel / Service / Repository の責務は明確か
+4. SwiftUI の状態管理(`@State` / `@StateObject` / `@Observable`)が適切か
+5. 並行処理(async/await / `@MainActor`)が考慮されているか
+6. エラーハンドリングが網羅されているか
+7. アクセシビリティ・ローカライゼーションへの配慮があるか
 ```
-
-### 改善の実施
-
-Claude Codeの指摘に基づいて改善します。
 
 ## まとめ
 
 機能設計書作成の成功のポイント:
 
-1. **PRDとの整合性**: PRDで定義された要件を正確に反映
-2. **Mermaid記法の活用**: 図表で視覚的に表現
-3. **TypeScript型定義**: データモデルを明確に
-4. **詳細なアルゴリズム設計**: 複雑なロジックは具体的に
-5. **レイヤー分離**: 各コンポーネントの責務を明確に
-6. **実装可能なレベル**: 開発者が迷わず実装できる詳細度
+1. **PRDとの整合性**
+2. **Mermaid 記法の活用**(構成図・遷移図・シーケンス図)
+3. **Swift 型定義による厳密なデータモデル**
+4. **レイヤー分離**(View / ViewModel / Service / Repository)
+5. **SwiftUI と並行処理を踏まえた状態管理**
+6. **アクセシビリティ・ローカライゼーション・ダークモードの考慮**

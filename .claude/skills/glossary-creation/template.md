@@ -22,6 +22,8 @@
 - [例1]
 - [例2]
 
+**Swift 上の表現**: `[型名]` (`src/MyApp/Core/Domain/Models/[Type].swift`)
+
 **英語表記**: [English Term]
 
 ### [用語2]
@@ -34,7 +36,6 @@
 
 **使用例**:
 - [例1]
-- [例2]
 
 ## 技術用語
 
@@ -114,48 +115,81 @@
 | [状態1] | [説明] | [条件] | [次の状態] |
 | [状態2] | [説明] | [条件] | [次の状態] |
 
+**Swift 上の表現**:
+```swift
+enum [StatusName]: String, Codable, CaseIterable {
+    case state1
+    case state2
+}
+```
+
 **状態遷移図**:
 ```mermaid
 stateDiagram-v2
-    [*] --> 状態1
-    状態1 --> 状態2: 条件A
-    状態2 --> [*]
+    [*] --> state1
+    state1 --> state2: 条件A
+    state2 --> [*]
 ```
 
 ## データモデル用語
 
-データベース・データ構造に関する用語。
+データ構造・永続化に関する用語。
 
 ### [エンティティ1]
 
 **定義**: [エンティティの説明]
 
+**Swift 型**: `[TypeName]` (`src/MyApp/Core/Domain/Models/[TypeName].swift`)
+
 **主要フィールド**:
-- `field1`: [説明]
-- `field2`: [説明]
+- `field1: [Type]`: [説明]
+- `field2: [Type]?`: [説明]
 
 **関連エンティティ**: [関連するエンティティ]
+
+**永続化先**: [SwiftData / Core Data / API レスポンス / Keychain など]
 
 **制約**: [ユニーク制約、外部キー制約など]
 
 ## エラー・例外
 
-システムで定義されているエラーと例外。
+システムで定義されているエラー型。
 
 ### [エラー種別1]
 
-**クラス名**: `[ErrorClassName]`
+**型名**: `[ErrorTypeName]`
+
+**準拠**: `Error`, `LocalizedError`(該当する場合)
 
 **発生条件**: [どういう時に発生するか]
 
-**対処方法**: [ユーザー/開発者はどう対処すべきか]
+**対処方法**: [ユーザー / 開発者はどう対処すべきか]
 
-**エラーコード**: [該当する場合]
+**ログレベル**: [error / warn / info]
+
+**実装箇所**: `src/MyApp/Core/Domain/Errors/[Error].swift`
 
 **例**:
-```typescript
-throw new [ErrorClassName]('[メッセージ]');
+```swift
+enum [ErrorTypeName]: LocalizedError {
+    case case1
+    case case2(reason: String)
+}
+
+throw [ErrorTypeName].case1
 ```
+
+## iOS / プラットフォーム用語
+
+iOS / Apple プラットフォーム固有の用語(必要に応じて掲載)。
+
+### [用語]
+
+**定義**: [説明]
+
+**本プロジェクトでの扱い**: [プロジェクト固有の方針]
+
+**参考**: [Apple ドキュメントへのリンク]
 
 ## 計算・アルゴリズム(該当する場合)
 
@@ -170,7 +204,7 @@ throw new [ErrorClassName]('[メッセージ]');
 [数式]
 ```
 
-**実装箇所**: `src/[path]/[file].ts`
+**実装箇所**: `src/MyApp/Core/Domain/UseCases/[Algorithm].swift`
 
 **例**:
 ```

@@ -1,4 +1,4 @@
-# リポジトリ構造定義書作成ガイド
+# リポジトリ構造定義書作成ガイド (iOS / Xcode 前提)
 
 ## 基本原則
 
@@ -8,393 +8,308 @@
 
 **悪い例**:
 ```
-src/
-├── stuff/           # 曖昧
-├── misc/            # 雑多
-└── utils/           # 汎用的すぎる
+src/MyApp/
+├── Stuff/         # 曖昧
+├── Misc/          # 雑多
+└── Utils/         # 汎用的すぎる
 ```
 
 **良い例**:
 ```
-src/
-├── commands/        # CLIコマンド実装
-├── services/        # ビジネスロジック
-├── repositories/    # データ永続化
-└── validators/      # 入力検証
+src/MyApp/
+├── Features/      # 画面 / 機能単位の View / ViewModel
+├── Core/
+│   ├── Domain/    # エンティティ・ユースケース・プロトコル
+│   ├── Data/      # Repository 実装・API・DB
+│   └── UI/        # 共通 UI コンポーネント
+└── Resources/     # アセット、ローカライズ
 ```
 
 ### 2. レイヤー分離の徹底
 
-アーキテクチャのレイヤー構造をディレクトリ構造に反映させます:
+アーキテクチャのレイヤー構造をディレクトリ構造に反映させます。
 
 ```
-src/
-├── ui/              # UIレイヤー
-│   └── cli/         # CLI実装
-├── services/        # サービスレイヤー
-│   └── task/        # タスク管理サービス
-└── repositories/    # データレイヤー
-    └── task/        # タスクリポジトリ
+src/MyApp/
+├── App/                # @main / DI / Routing
+├── Features/           # View / ViewModel
+├── Core/
+│   ├── UI/             # 共通 SwiftUI コンポーネント
+│   ├── Domain/         # ドメインモデル / プロトコル
+│   └── Data/           # Repository 実装 / API / DB
+└── Resources/
 ```
 
-### 3. 技術要素ベースの分割(基本)
+### 3. 機能ベースの分割を優先
 
-関連する技術要素ごとにディレクトリを分割します:
+レイヤーで切るだけでなく、Feature 単位の凝集度を高めます。Feature 配下に `View`, `ViewModel`, 専用 `Components` を置くと、機能の追加・削除が容易になります。
 
-**基本構造**:
 ```
-src/
-├── commands/        # CLIコマンド
-├── services/        # ビジネスロジック
-├── repositories/    # データ永続化
-└── types/           # 型定義
-```
-
-**レイヤー構造との対応**:
-```
-CLI/UIレイヤー      → commands/, cli/
-サービスレイヤー    → services/
-データレイヤー      → repositories/, storage/
+Features/
+├── Home/
+│   ├── HomeView.swift
+│   ├── HomeViewModel.swift
+│   └── Components/
+│       └── HomeBannerView.swift
+└── TaskList/
+    ├── TaskListView.swift
+    ├── TaskListViewModel.swift
+    └── Components/
+        └── TaskRow.swift
 ```
 
 ## ディレクトリ構造の設計
 
-### レイヤー構造の表現
+### 平坦すぎる構造を避ける
 
-```typescript
-// 悪い例: 平坦な構造
-src/
-├── TaskCLI.ts
-├── TaskService.ts
-├── TaskRepository.ts
-├── UserCLI.ts
-├── UserService.ts
-└── UserRepository.ts
+```
+// ❌ 悪い例: 平坦
+src/MyApp/
+├── HomeView.swift
+├── HomeViewModel.swift
+├── TaskListView.swift
+├── TaskListViewModel.swift
+├── TaskService.swift
+├── TaskRepository.swift
+└── User.swift
 
-// 良い例: レイヤーを明確に
-src/
-├── cli/
-│   ├── TaskCLI.ts
-│   └── UserCLI.ts
-├── services/
-│   ├── TaskService.ts
-│   └── UserService.ts
-└── repositories/
-    ├── TaskRepository.ts
-    └── UserRepository.ts
+// ✅ 良い例: Feature とレイヤーで構造化
+src/MyApp/
+├── Features/
+│   ├── Home/
+│   │   ├── HomeView.swift
+│   │   └── HomeViewModel.swift
+│   └── TaskList/
+│       ├── TaskListView.swift
+│       └── TaskListViewModel.swift
+└── Core/
+    ├── Domain/
+    │   ├── Models/
+    │   │   ├── Task.swift
+    │   │   └── User.swift
+    │   └── Repositories/
+    │       └── TaskRepository.swift
+    └── Data/
+        └── Repositories/
+            └── TaskRepositoryImpl.swift
 ```
 
 ### テストディレクトリの配置
 
-**推奨構造**:
+Xcode のテストターゲットは別ディレクトリに分けるのが一般的です。
+
 ```
-project/
-├── src/
-│   └── services/
-│       └── TaskService.ts
-└── tests/
-    ├── unit/
-    │   └── services/
-    │       └── TaskService.test.ts
-    ├── integration/
-    └── e2e/
+src/
+├── MyApp/                  # 本体
+├── MyAppTests/             # ユニットテスト
+└── MyAppUITests/           # UI テスト
 ```
 
-**理由**:
-- テストコードが本番コードと分離
-- ビルド時にテストを除外しやすい
-- テストタイプごとに整理可能
+理由:
+- Xcode のテストターゲットの構造に自然に合致する
+- ビルドからテストコードを除外しやすい
+- テスト用ヘルパーをテストターゲットに閉じ込められる
 
 ## 命名規則のベストプラクティス
 
 ### ディレクトリ名の原則
 
-**1. 複数形を使う (レイヤーディレクトリ)**
+**1. UpperCamelCase を使う(Xcode の慣習に合わせる)**
 ```
-✅ services/
-✅ repositories/
-✅ controllers/
-
-❌ service/
-❌ repository/
-❌ controller/
+✅ Features/, Components/, ViewModels/
+❌ features/, components/
 ```
 
-理由: 複数のファイルを格納するため
-
-**2. kebab-caseを使う**
+**2. 役割が明確な名前**
 ```
-✅ task-management/
-✅ user-authentication/
-
-❌ TaskManagement/
-❌ userAuthentication/
-```
-
-理由: URL、ファイルシステムとの互換性
-
-**3. 具体的な名前を使う**
-```
-✅ validators/       # 入力検証
-✅ formatters/       # データ整形
-✅ parsers/          # データ解析
-
-❌ utils/            # 汎用的すぎる
-❌ helpers/          # 曖昧
-❌ common/           # 意味不明
+✅ Repositories/    # データアクセス層
+✅ ViewModels/      # ViewModel 群
+❌ Utils/           # 汎用的すぎる
+❌ Helpers/         # 曖昧
 ```
 
 ### ファイル名の原則
 
-**1. クラスファイル: PascalCase + 役割接尾辞**
-```typescript
-// サービスクラス
-TaskService.ts
-UserAuthenticationService.ts
+**1. 型ファイル: 型名と同名 (UpperCamelCase)**
+```swift
+// TaskService.swift
+struct TaskService { ... }
 
-// リポジトリクラス
-TaskRepository.ts
-UserRepository.ts
-
-// コントローラークラス
-TaskController.ts
+// TaskListView.swift
+struct TaskListView: View { ... }
 ```
 
-**2. 関数ファイル: camelCase + 動詞で始める**
-```typescript
-// ユーティリティ関数
-formatDate.ts
-validateEmail.ts
-parseCommandArguments.ts
-```
+**2. 1 ファイル 1 主要型を基本に**
+- 関連する小さな enum / 型は同ファイル内に置いてよい
+- 別の主要型は別ファイルに分ける
 
-**3. 型定義ファイル: PascalCase または kebab-case**
-```typescript
-// インターフェース定義
-Task.ts
-UserProfile.ts
-
-// 型定義集
-task-types.d.ts
-api-types.d.ts
-```
-
-**4. 定数ファイル: UPPER_SNAKE_CASE または kebab-case**
-```typescript
-// 定数定義
-API_ENDPOINTS.ts
-ERROR_MESSAGES.ts
-
-// または
-api-endpoints.ts
-error-messages.ts
+**3. テストファイル: `[対象]Tests.swift`**
+```swift
+// TaskServiceTests.swift
+final class TaskServiceTests: XCTestCase { ... }
 ```
 
 ## 依存関係の管理
 
 ### レイヤー間の依存ルール
 
-```typescript
-// ✅ 良い例: 上位レイヤーから下位レイヤーへの依存
-// cli/TaskCLI.ts
-import { TaskService } from '../services/TaskService';
+```swift
+// ✅ 良い例: 上位 → 下位
+// TaskListView.swift (Features)
+import Core   // OK
 
-class TaskCLI {
-  constructor(private taskService: TaskService) {}
+struct TaskListView: View {
+    let viewModel: TaskListViewModel
+    var body: some View { ... }
 }
 
-// ❌ 悪い例: 下位レイヤーから上位レイヤーへの依存
-// services/TaskService.ts
-import { TaskCLI } from '../cli/TaskCLI';  // 禁止！
+// ❌ 悪い例: 下位 → 上位
+// TaskService.swift (Core/Domain)
+import SwiftUI                      // ❌ Domain で SwiftUI を import しない
+import struct MyApp.TaskListView    // ❌ Feature を逆参照しない
+```
+
+### Feature 間の直接依存を避ける
+
+```swift
+// ❌ 悪い例: Feature が他の Feature に依存
+// Features/TaskList/TaskListViewModel.swift
+import struct MyApp.SettingsView   // ❌
+
+// ✅ 良い例: Domain / Service を介する
+// Features/TaskList/TaskListViewModel.swift
+@MainActor
+final class TaskListViewModel {
+    let preferences: PreferencesProtocol  // Domain 抽象に依存
+}
 ```
 
 ### 循環依存の回避
 
 **問題のあるコード**:
-```typescript
-// services/TaskService.ts
-import { UserService } from './UserService';
+```swift
+// TaskService.swift
+import UserService
 
-export class TaskService {
-  constructor(private userService: UserService) {}
-}
-
-// services/UserService.ts
-import { TaskService } from './TaskService';  // 循環依存！
-
-export class UserService {
-  constructor(private taskService: TaskService) {}
-}
+// UserService.swift
+import TaskService   // 循環
 ```
 
-**解決策1: 共通の型定義を抽出**
-```typescript
-// types/Service.ts
-export interface ITaskService { /* ... */ }
-export interface IUserService { /* ... */ }
+**解決策: 共通の抽象を抽出する**
+```swift
+// Core/Domain/Protocols.swift
+protocol UserQuerying { func find(id: UUID) async throws -> User }
 
-// services/TaskService.ts
-import type { IUserService } from '../types/Service';
+// TaskService.swift
+struct TaskService { let userQuerying: UserQuerying }
 
-export class TaskService {
-  constructor(private userService: IUserService) {}
-}
-
-// services/UserService.ts
-import type { ITaskService } from '../types/Service';
-
-export class UserService {
-  constructor(private taskService: ITaskService) {}
-}
+// UserService.swift
+struct UserService: UserQuerying { ... }
 ```
 
-**解決策2: 依存関係を見直す**
-```typescript
-// 共通の機能を別サービスに抽出
-// services/NotificationService.ts
-export class NotificationService {
-  notifyTaskAssignment(taskId: string, userId: string): void {
-    // 通知処理
-  }
-}
+## Xcode プロジェクトとの整合性
 
-// services/TaskService.ts
-import { NotificationService } from './NotificationService';
+### グループとフォルダ参照
 
-export class TaskService {
-  constructor(private notificationService: NotificationService) {}
-}
+- 新規ファイルは **"Create groups"** で追加する(黄色いフォルダ)
+- ファイルシステム上のディレクトリ名と Xcode グループ名を **常に一致** させる
+- フォルダ参照(青)は Resources など特定用途のみで使う
 
-// services/UserService.ts
-import { NotificationService } from './NotificationService';
+### ターゲットメンバーシップ
 
-export class UserService {
-  constructor(private notificationService: NotificationService) {}
-}
-```
+- 本体ターゲットに属するファイルとテストターゲットのファイルは明確に分離
+- 共通コード(モックや fixture)は別の Library ターゲットに切り出すか、テストターゲットの `Helpers/` に置く
 
 ## スケーリング戦略
 
-### 推奨構造
+### 推奨構造(MVVM + Feature)
 
-**標準パターン**:
 ```
-src/
-├── commands/
-│   └── TaskCommand.ts
-├── services/
-│   ├── TaskService.ts
-│   └── UserService.ts
-├── repositories/
-│   ├── TaskRepository.ts
-│   └── UserRepository.ts
-├── types/
-│   ├── Task.ts
-│   └── User.ts
-├── validators/
-│   └── TaskValidator.ts
-└── index.ts
+src/MyApp/
+├── App/
+│   ├── MyAppApp.swift
+│   └── AppDependency.swift
+├── Features/
+│   ├── Home/
+│   ├── TaskList/
+│   └── Settings/
+├── Core/
+│   ├── Domain/
+│   │   ├── Models/
+│   │   ├── UseCases/
+│   │   └── Repositories/
+│   ├── Data/
+│   │   ├── Repositories/
+│   │   ├── API/
+│   │   └── Persistence/
+│   └── UI/
+│       ├── Components/
+│       └── Theme/
+└── Resources/
+    ├── Assets.xcassets
+    └── Localizable.xcstrings
 ```
 
-**理由**:
-- レイヤーごとに責務が明確
-- 後からのリファクタリングが不要
-- チーム開発で統一しやすい
-
-### モジュール分離のタイミング
+### Swift Package による分離のタイミング
 
 **分離を検討する兆候**:
-1. ディレクトリ内のファイル数が10個以上
-2. 関連する機能がまとまっている
-3. 独立してテスト可能
-4. 他の機能への依存が少ない
+1. 1 つの Feature ディレクトリに 15 ファイル以上溜まった
+2. 機能を独立してテスト・配布したい
+3. ビルド時間を短縮したい(モジュール単位で並列ビルド)
+4. 別アプリ・社内 SDK との共有を見据えたい
 
-**分離の手順**:
-```typescript
-// Before: 全てservices/に配置
-services/
-├── TaskService.ts
-├── TaskValidationService.ts
-├── TaskNotificationService.ts
-├── UserService.ts
-└── UserAuthService.ts
-
-// After: 機能ごとにモジュール化
-modules/
-├── task/
-│   ├── TaskService.ts
-│   ├── TaskValidationService.ts
-│   └── TaskNotificationService.ts
-└── user/
-    ├── UserService.ts
-    └── UserAuthService.ts
-```
-
-## 特殊なケースの対応
-
-### 共有コードの配置
-
-**shared/ または common/ ディレクトリ**
+**分離例**:
 ```
 src/
-├── shared/
-│   ├── utils/           # 汎用ユーティリティ
-│   ├── types/           # 共通型定義
-│   └── constants/       # 共通定数
-├── commands/
-├── services/
-└── repositories/
+├── MyApp.xcodeproj
+├── MyApp/                       # 本体 App
+└── Packages/
+    ├── CoreDomain/              # 共有ドメインを Swift Package 化
+    ├── FeatureTaskList/         # Feature を Swift Package 化
+    └── FeatureSettings/
 ```
 
-**ルール**:
-- 本当に複数のレイヤーで使われるもののみ
-- 単一レイヤーでしか使わないものは含めない
+## 設定ファイルの配置
 
-### 設定ファイルの管理(該当する場合)
+### リポジトリルート
+- `.swiftlint.yml`: SwiftLint 設定
+- `.swift-format`: swift-format 設定
+- `Package.swift`(SPM プロジェクトの場合)
+- `.gitignore`
 
-```
-config/
-├── default.ts           # デフォルト設定
-└── constants.ts         # 定数定義
-```
-
-### スクリプトの管理(該当する場合)
-
-```
-scripts/
-├── build.sh             # ビルドスクリプト
-└── dev-tools.ts         # 開発補助スクリプト
-```
+### `src/MyApp/Resources/`
+- `Assets.xcassets`: 画像・カラー・AppIcon
+- `Localizable.xcstrings` / `Localizable.strings`
+- `Info.plist`
+- `MyApp.entitlements`
 
 ## ドキュメント配置
 
-### ドキュメントの種類と配置先
+### プロジェクトルート
+- `README.md`
+- `LICENSE`
 
-**プロジェクトルート**:
-- `README.md`: プロジェクト概要
-- `CONTRIBUTING.md`: 貢献ガイド
-- `LICENSE`: ライセンス
+### docs/
+- `product-requirements.md`
+- `functional-design.md`
+- `architecture.md`
+- `repository-structure.md`(本ドキュメント)
+- `development-guidelines.md`
+- `glossary.md`
 
-**docs/ ディレクトリ**:
-- `product-requirements.md`: PRD
-- `functional-design.md`: 機能設計書
-- `architecture.md`: アーキテクチャ設計書
-- `repository-structure.md`: 本ドキュメント
-- `development-guidelines.md`: 開発ガイドライン
-- `glossary.md`: 用語集
-
-**ソースコード内**:
-- TSDoc/JSDocコメント: 関数・クラスの説明
+### ソースコード内
+- ドキュメンテーションコメント(`///`)で関数・型を説明
 
 ## チェックリスト
 
 - [ ] 各ディレクトリの役割が明確に定義されている
-- [ ] レイヤー構造がディレクトリに反映されている
-- [ ] 命名規則が一貫している
-- [ ] テストコードの配置方針が決まっている
-- [ ] 依存関係のルールが明確である
-- [ ] 循環依存がない
-- [ ] スケーリング戦略が考慮されている
-- [ ] 共有コードの配置ルールが定義されている
-- [ ] 設定ファイルの管理方法が決まっている
+- [ ] レイヤー構造(App / Features / Core/UI / Core/Domain / Core/Data)がディレクトリに反映されている
+- [ ] Feature 単位の凝集度が高い構造になっている
+- [ ] 命名規則が UpperCamelCase で一貫している
+- [ ] テストターゲットの構造が決まっている(`MyAppTests` / `MyAppUITests`)
+- [ ] Xcode のグループ名とファイルシステムが一致している
+- [ ] 依存関係のルール(レイヤー間 / Feature 間 / 循環禁止)が明記されている
+- [ ] スケーリング戦略(Feature 追加 / Swift Package 化のタイミング)が定義されている
+- [ ] 共通 UI / 共有コードの配置ルールが定義されている
+- [ ] 設定ファイル(`.swiftlint.yml` 等)の置き場所が明記されている
 - [ ] ドキュメントの配置場所が明確である
