@@ -8,6 +8,8 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                dateHeader
+
                 // 日付ぶんのページを横に並べ、SwiftUI 標準のページングで指追従スクロール
                 TabView(selection: $viewModel.selectedDate) {
                     ForEach(viewModel.availableDates, id: \.self) { date in
@@ -20,8 +22,7 @@ struct TodayView: View {
 
                 BannerAdContainer()
             }
-            .navigationTitle(viewModel.dateLabel)
-            .navigationSubtitle(formattedDate)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(isReorderMode ? "完了" : "並び替え") {
@@ -30,36 +31,6 @@ struct TodayView: View {
                         }
                     }
                     .accessibilityLabel(isReorderMode ? "並び替えモードを終了" : "並び替えと編集モードを開始")
-                }
-                ToolbarItem(placement: .principal) {
-                    HStack(spacing: Spacing.md) {
-                        Button {
-                            withAnimation { viewModel.moveToPreviousDay() }
-                        } label: {
-                            Image(systemName: "chevron.left")
-                        }
-                        .accessibilityLabel("前日")
-
-                        Button {
-                            withAnimation { viewModel.resetToToday() }
-                        } label: {
-                            Text("今日")
-                                .font(.subheadline)
-                                .fontWeight(.semibold)
-                                .padding(.horizontal, Spacing.sm)
-                                .padding(.vertical, 4)
-                                .background(viewModel.isViewingToday ? Color.accentColor.opacity(0.15) : Color.clear, in: Capsule())
-                        }
-                        .disabled(viewModel.isViewingToday)
-
-                        Button {
-                            withAnimation { viewModel.moveToNextDay() }
-                        } label: {
-                            Image(systemName: "chevron.right")
-                        }
-                        .disabled(!viewModel.canMoveToNextDay)
-                        .accessibilityLabel("翌日")
-                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -111,6 +82,60 @@ struct TodayView: View {
                     )
                 }
             }
+        }
+    }
+
+    /// アクションタブ上部の日付ヘッダー（前日 / 当日表示 / 翌日 / 今日に戻る）
+    private var dateHeader: some View {
+        HStack(spacing: Spacing.md) {
+            Button {
+                withAnimation { viewModel.moveToPreviousDay() }
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("前日")
+
+            VStack(spacing: 2) {
+                Text(viewModel.dateLabel)
+                    .font(.headline)
+                Text(formattedDate)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if !viewModel.isViewingToday {
+                    Button {
+                        withAnimation { viewModel.resetToToday() }
+                    } label: {
+                        Text("今日に戻る")
+                            .font(.caption2)
+                            .fontWeight(.semibold)
+                            .padding(.horizontal, Spacing.sm)
+                            .padding(.vertical, 2)
+                            .background(Color.accentColor.opacity(0.15), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+
+            Button {
+                withAnimation { viewModel.moveToNextDay() }
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+            }
+            .disabled(!viewModel.canMoveToNextDay)
+            .accessibilityLabel("翌日")
+        }
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.sm)
+        .background(.regularMaterial)
+        .overlay(alignment: .bottom) {
+            Divider()
         }
     }
 
@@ -191,7 +216,7 @@ struct TodayView: View {
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "ja_JP")
-        formatter.dateFormat = "M月d日 (E)"
+        formatter.dateFormat = "M/d(E)"
         return formatter
     }()
 

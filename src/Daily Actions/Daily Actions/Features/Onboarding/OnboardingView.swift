@@ -12,7 +12,7 @@ struct OnboardingView: View {
 
     private let pages: [Page] = [
         .init(title: "最小タップで習慣を記録",
-              body: "今日の習慣を1〜2タップで完了。アプリを開かなくても記録できる方法も用意しています。",
+              body: "今日の習慣を1〜2タップで完了。シンプルな操作で、毎日の達成を気持ちよく積み重ねていけます。",
               systemImage: "hand.tap.fill"),
         .init(title: "続いた瞬間を音と振動で楽しむ",
               body: "前日からの連続や週目標の達成で、サウンドとハプティックの演出が変化。",

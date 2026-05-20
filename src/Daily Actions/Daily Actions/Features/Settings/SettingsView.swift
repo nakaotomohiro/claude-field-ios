@@ -128,6 +128,24 @@ struct SettingsView: View {
             Button("オンボーディングを再表示") {
                 viewModel.resetOnboarding()
             }
+            Link(destination: LegalLinks.privacyPolicy) {
+                HStack {
+                    Label("プライバシーポリシー", systemImage: "hand.raised.fill")
+                    Spacer()
+                    Image(systemName: "arrow.up.right.square")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .foregroundStyle(.primary)
+            Link(destination: LegalLinks.termsOfService) {
+                HStack {
+                    Label("利用規約", systemImage: "doc.text.fill")
+                    Spacer()
+                    Image(systemName: "arrow.up.right.square")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .foregroundStyle(.primary)
             HStack {
                 Text("バージョン")
                 Spacer()

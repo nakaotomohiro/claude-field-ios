@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Apple Required Reason API の利用申告（アプリ自身が直接利用する API のみ） -->
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array>
+        <dict>
+            <!-- UserDefaults: 設定値・課金状態キャッシュの保存に使用 -->
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <!-- CA92.1: アプリのコア機能（ユーザー設定）のために使用 -->
+                <string>CA92.1</string>
+            </array>
+        </dict>
+    </array>
+
+    <!-- アプリ自身は直接トラッキングを行わず、AdMob SDK 経由のみ。
+         AdMob SDK が SDK 内の Privacy Manifest で必要な NSPrivacyTracking / NSPrivacyTrackingDomains / NSPrivacyCollectedDataTypes を独立して宣言するため、
+         アプリ側はこれらキーを記載しない（記載すると整合性チェック ITMS-91064 でリジェクト）。
+         App プライバシー（Nutrition Label）は App Store Connect の UI で別途申告済み。 -->
+</dict>
+</plist>

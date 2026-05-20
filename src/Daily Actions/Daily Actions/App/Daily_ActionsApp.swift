@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import GoogleMobileAds
 
 @main
 struct Daily_ActionsApp: App {
@@ -16,6 +17,10 @@ struct Daily_ActionsApp: App {
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
+
+        // AdMob SDK の初期化（広告表示の前に必須）
+        // ATT の許可状態に応じて、SDK が自動でパーソナライズ広告 / 非パーソナライズ広告を切り替える
+        MobileAds.shared.start(completionHandler: nil)
     }
 
     var body: some Scene {

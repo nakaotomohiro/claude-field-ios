@@ -67,13 +67,28 @@ struct PaywallView: View {
     }
 
     private var benefits: some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            BenefitRow(icon: "infinity", title: "習慣の登録が無制限")
-            BenefitRow(icon: "calendar", title: "全期間のレポートを参照")
-            BenefitRow(icon: "rectangle.stack.badge.play", title: "ホーム画面ウィジェット（近日提供）")
-            BenefitRow(icon: "icloud", title: "iCloud 同期（近日提供）")
-            BenefitRow(icon: "paintpalette", title: "テーマ・カラー変更（近日提供）")
-            BenefitRow(icon: "rectangle.slash", title: "広告非表示")
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            VStack(alignment: .leading, spacing: Spacing.md) {
+                Text("Premium 特典")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                BenefitRow(icon: "infinity", title: "習慣の登録が無制限")
+                BenefitRow(icon: "calendar", title: "全期間のレポートを参照")
+                BenefitRow(icon: "rectangle.slash", title: "広告非表示")
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: Spacing.md) {
+                Text("以下の機能も近日提供予定")
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.secondary)
+                BenefitRow(icon: "rectangle.stack.badge.play", title: "ホーム画面ウィジェット")
+                BenefitRow(icon: "icloud", title: "iCloud 同期")
+                BenefitRow(icon: "paintpalette", title: "テーマ・カラー変更")
+            }
+            .opacity(0.75)
         }
         .padding(Spacing.lg)
         .background(Color.gray.opacity(0.08), in: RoundedRectangle(cornerRadius: CornerRadius.card))
@@ -129,12 +144,19 @@ struct PaywallView: View {
     }
 
     private var legalLinks: some View {
-        HStack {
-            Text("利用規約 / プライバシーポリシー")
-            Spacer()
+        VStack(spacing: Spacing.xs) {
+            Text("購入することで、以下の規約に同意したものとみなされます。")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            HStack(spacing: Spacing.md) {
+                Link("利用規約", destination: LegalLinks.termsOfService)
+                Text("・").foregroundStyle(.secondary)
+                Link("プライバシーポリシー", destination: LegalLinks.privacyPolicy)
+            }
+            .font(.caption)
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity)
     }
 
     private var errorBinding: Binding<Bool> {
